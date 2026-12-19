@@ -1,0 +1,9 @@
+{
+  "id": "yuhaskins",
+  "name": "YuhaSkins",
+  "version": "${version}",
+  "description": "YuhaSkins Velocity module: shared-database login skins and cross-server sync relay for Paper backends.",
+  "authors": ["OC", "Yuhatine"],
+  "main": "cv.yuhatine.skins.velocity.YuhaSkinsVelocityPlugin",
+  "url": "https://github.com/yuhatine/skins"
+}
