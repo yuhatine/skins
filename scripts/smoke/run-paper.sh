@@ -66,12 +66,33 @@ database:
     file: "data/yuhaskins.db"
 EOF
 
+# Paper 1.21.x runs on Java 21; Paper 26.x requires Java 25. CI installs both
+# toolchains and exports JAVA_HOME_<major>_X64, so pick the right binary here.
+JAVA_CMD="${JAVA_BIN:-java}"
+if [[ "$MC_VERSION" == 26.* ]]; then
+  if [ -n "${JAVA_HOME_25_X64:-}" ]; then JAVA_CMD="$JAVA_HOME_25_X64/bin/java"; fi
+else
+  if [ -n "${JAVA_HOME_21_X64:-}" ]; then JAVA_CMD="$JAVA_HOME_21_X64/bin/java"; fi
+fi
+echo "[smoke] using java: $JAVA_CMD ($("$JAVA_CMD" -version 2>&1 | head -1))"
+
 echo "[smoke] starting $PROJECT $MC_VERSION (headless)..."
-rm -f logs/latest.log
+rm -f logs/latest.log console.log
 set +e
-# Feed console commands after the server reports "Done".
-{
-  while [ ! -f logs/latest.log ] || ! grep -q "Done (" logs/latest.log 2>/dev/null; do sleep 1; done
+# The console feeder waits (bounded) for the server, then sends commands.
+(
+  READY=0
+  for i in $(seq 1 240); do
+    if [ -f logs/latest.log ] && grep -q "Done (" logs/latest.log 2>/dev/null; then
+      READY=1
+      break
+    fi
+    sleep 1
+  done
+  if [ "$READY" != "1" ]; then
+    echo "[smoke] server did not become ready within 240s" >&2
+    exit 1
+  fi
   sleep 5
   echo "skin help"
   sleep 3
@@ -84,7 +105,7 @@ set +e
   echo "skin info"
   sleep 3
   echo "stop"
-} | timeout 420 java -Xms256M -Xmx512M -jar paper.jar --nogui > console.log 2>&1
+) | timeout 420 "$JAVA_CMD" -Xms256M -Xmx768M -jar paper.jar --nogui > console.log 2>&1
 EXIT=$?
 set -e
 
