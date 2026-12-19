@@ -6,7 +6,6 @@ import cv.yuhatine.skins.api.SkinLibraryPage;
 import cv.yuhatine.skins.api.SkinModel;
 import cv.yuhatine.skins.api.SkinSelection;
 import cv.yuhatine.skins.api.SkinSourceType;
-import cv.yuhatine.skins.common.storage.SkinRepository;
 import cv.yuhatine.skins.api.SkinTexture;
 
 import java.time.Instant;

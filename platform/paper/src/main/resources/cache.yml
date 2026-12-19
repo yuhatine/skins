@@ -1,0 +1,19 @@
+# In-memory caches. All are bounded and time-expiring; nothing here is persisted.
+
+# username -> UUID and UUID -> textures (Mojang lookups)
+profile:
+  ttl-minutes: 360
+  max-size: 10000
+
+# MineSkin results per URL
+url:
+  ttl-minutes: 1440
+  max-size: 2000
+
+# A player's applied selection per session
+selection:
+  ttl-minutes: 30
+  max-size: 5000
+
+# Short TTL for negative results (username not found, URL not generated yet)
+negative-ttl-minutes: 2

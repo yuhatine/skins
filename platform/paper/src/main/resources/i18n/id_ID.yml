@@ -1,0 +1,68 @@
+prefix: "<gray>[<aqua>YuhaSkins</aqua>]</gray>"
+
+messages:
+  skin-applied: "<green>Skin kamu sudah diperbarui.</green> <dark_gray>({source})</dark_gray>"
+  skin-unchanged: "<gray>Skin kamu sudah terbaru.</gray>"
+  skin-cleared: "<green>Pilihan skin kamu dihapus.</green>"
+  skin-updated: "<green>Skin kamu dimuat ulang dan diterapkan kembali.</green>"
+  no-permission: "<red>Kamu tidak punya izin.</red>"
+
+  errors:
+    invalid-username: "<red>Username Minecraft tidak valid.</red> <dark_gray>({error})</dark_gray>"
+    invalid-url: "<red>URL skin tidak valid.</red> <dark_gray>({error})</dark_gray>"
+    url-not-allowed: "<red>URL tersebut tidak diizinkan.</red> <dark_gray>({error})</dark_gray>"
+    skin-not-found: "<red>Skin tidak ditemukan.</red> <dark_gray>({error})</dark_gray>"
+    rate-limited: "<red>Terlalu banyak permintaan — coba lagi dalam {seconds} detik.</red>"
+    invalid-image: "<red>Gambar tersebut bukan skin yang valid.</red> <dark_gray>({error})</dark_gray>"
+    invalid-texture: "<red>Data skin tidak bisa dibaca.</red> <dark_gray>({error})</dark_gray>"
+    service-unavailable: "<red>Layanan skin sedang tidak tersedia.</red> <dark_gray>({error})</dark_gray>"
+    database-error: "<red>Operasi database gagal.</red> <dark_gray>({error})</dark_gray>"
+    library-full: "<red>Perpustakaan skin kamu sudah penuh.</red>"
+    library-exists: "<red>Kamu sudah punya skin dengan nama itu.</red>"
+    library-not-found: "<red>Tidak ada skin tersimpan dengan nama itu.</red>"
+    request-in-progress: "<yellow>Tunggu — permintaan sebelumnya masih berjalan.</yellow>"
+    no-selection: "<red>Kamu tidak memilih skin.</red>"
+    input-unavailable: "<red>Input teks tidak tersedia di server ini.</red>"
+    empty-input: "<red>Masukkan nilai.</red>"
+    generic: "<red>Terjadi kesalahan.</red> <dark_gray>({error})</dark_gray>"
+
+  command:
+    help-header: "<aqua><bold>Perintah YuhaSkins</bold></aqua>"
+    unknown: "<red>Perintah tidak dikenal:</red> <gray>{input}</gray>"
+    usage: "<gray>Penggunaan:</gray> <white>{usage}</white>"
+    player-only: "<red>Perintah ini hanya bisa digunakan oleh pemain.</red>"
+    target-offline: "<red>{player} tidak sedang online.</red>"
+    target-unknown: "<red>Pemain tidak dikenal:</red> <gray>{player}</gray>"
+
+  info:
+    none: "<gray>Kamu tidak memilih skin — kamu memakai skin asli.</gray>"
+    current: "<aqua>Skin saat ini</aqua> <gray>—</gray> <white>{source}</white> <gray>({value})</gray>"
+    current-detail: "<dark_gray>model: {model} · revisi: {revision}</dark_gray>"
+
+  library:
+    saved: "<green>Skin tersimpan</green> <white>{name}</white>"
+    deleted: "<green>Skin dihapus</green> <white>{name}</white>"
+    search-header: "<aqua>Ditemukan {count} skin yang cocok dengan</aqua> <white>{query}</white>"
+    search-empty: "<gray>Tidak ada skin tersimpan yang cocok dengan</gray> <white>{query}</white>"
+
+  confirm:
+    delete-title: "<red>Hapus skin <white>{name}</white>?</red>"
+
+  input:
+    confirm: "<green>Konfirmasi</green>"
+    cancel: "<red>Batal</red>"
+    url:
+      title: "<gradient:#00FFFF:#1E90FF>URL Skin</gradient>"
+      label: "<gray>Tempel URL https gambar skin (PNG 64x64 atau 64x32)</gray>"
+    username:
+      title: "<gradient:#00FFFF:#1E90FF>Username</gradient>"
+      label: "<gray>Masukkan username Minecraft (mis. Notch, Dream, Steve, Alex)</gray>"
+
+  admin:
+    reloaded: "<green>Konfigurasi YuhaSkins dimuat ulang.</green>"
+    cache-cleared: "<green>Cache YuhaSkins dibersihkan.</green>"
+    database-status: "<aqua>Penyimpanan</aqua> <white>{backend}</white> <gray>|</gray> tersedia: <white>{available}</white> <gray>|</gray> skema: <white>{schema}</white> <gray>|</gray> pool: <white>{active}/{idle}</white> <gray>|</gray> latensi: <white>{latency}ms</white>"
+    set-done: "<green>Skin untuk</green> <white>{player}</white> <green>diperbarui.</green>"
+    reset-done: "<green>Skin untuk</green> <white>{player}</white> <green>dihapus.</green>"
+    library-header: "<aqua>{player}</aqua> <gray>memiliki</gray> <white>{count}</white> <gray>skin tersimpan</gray>"
+    library-deleted: "<green>Dihapus</green> <white>{name}</white> <gray>dari</gray> <white>{player}</white>"

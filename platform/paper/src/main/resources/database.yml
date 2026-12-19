@@ -1,0 +1,41 @@
+# Storage backend. SQLite is the default for standalone servers; MySQL or
+# PostgreSQL is REQUIRED for multi-server (Velocity) networks.
+#
+# Passwords support environment variables: password: "${YUHASKINS_DB_PASSWORD}"
+
+database:
+  # sqlite | mysql | postgresql
+  type: sqlite
+
+  table-prefix: "ys_"
+
+  sqlite:
+    # Relative paths resolve inside plugins/YuhaSkins/.
+    file: "data/yuhaskins.db"
+
+  mysql:
+    host: "127.0.0.1"
+    port: 3306
+    database: "yuhaskins"
+    username: "yuhaskins"
+    password: ""
+    properties: "useSSL=false&characterEncoding=utf8&serverTimezone=UTC"
+
+  postgresql:
+    host: "127.0.0.1"
+    port: 5432
+    database: "yuhaskins"
+    schema: "public"
+    username: "yuhaskins"
+    password: ""
+    properties: ""
+
+  pool:
+    maximum-pool-size: 8
+    minimum-idle: 2
+    connection-timeout-ms: 5000
+    idle-timeout-ms: 600000
+    max-lifetime-ms: 1800000
+
+  migration:
+    auto: true

@@ -278,6 +278,32 @@ public final class JdbcSkinRepository implements SkinRepository {
     }
 
     @Override
+    public CompletableFuture<List<SkinLibraryEntry>> searchLibrary(UUID player, String query, int limit) {
+        return query("searchLibrary", connection -> {
+            String like = "%" + (query == null ? "" : query.trim()) + "%";
+            String sql = "SELECT l.id, l.display_name, l.visibility, l.created_at, s.source_type, s.source_value, "
+                    + "t.texture_value, t.texture_signature, t.texture_hash, t.model, t.texture_url "
+                    + "FROM " + dialect.table("library") + " l "
+                    + "JOIN " + dialect.table("skins") + " s ON l.skin_id = s.id "
+                    + "JOIN " + dialect.table("skin_textures") + " t ON s.texture_id = t.id "
+                    + "WHERE l.player_uuid = ? AND LOWER(l.display_name) LIKE LOWER(?) "
+                    + "ORDER BY l.created_at DESC, l.id DESC LIMIT ?";
+            List<SkinLibraryEntry> entries = new ArrayList<>();
+            try (PreparedStatement statement = connection.prepareStatement(sql)) {
+                statement.setString(1, player.toString());
+                statement.setString(2, like);
+                statement.setInt(3, Math.max(1, Math.min(limit, 45)));
+                try (ResultSet result = statement.executeQuery()) {
+                    while (result.next()) {
+                        entries.add(readLibraryEntry(result));
+                    }
+                }
+            }
+            return entries;
+        });
+    }
+
+    @Override
     public CompletableFuture<Long> countLibrary(UUID player) {
         return query("countLibrary", connection -> {
             try (PreparedStatement statement = connection.prepareStatement(dialect.countLibrary())) {

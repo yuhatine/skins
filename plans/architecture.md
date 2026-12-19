@@ -150,19 +150,22 @@ Backend:  same DB, join-sync applies the stored skin; shared revision model
 
 | Dependency | Paper | Velocity |
 |---|---|---|
-| HikariCP, JDBC drivers (sqlite, mysql, postgresql) | Paper `libraries:` (runtime library loader, **Maven Central only**, pinned coordinates) | shaded into `YuhaSkins-Velocity.jar` |
+| HikariCP, JDBC drivers (sqlite, mysql, postgresql) | **shaded** into the Paper jar (offline-safe single artifact; only the configured backend's driver class is ever loaded) | shaded into `YuhaSkins-Velocity.jar` |
 | PacketEvents (`packetevents-spigot` / `packetevents-velocity` + `packetevents-api`, GPL-3.0) | **shaded unrelocated** (not on Maven Central → library loader cannot fetch it; ~5.7 MB) | shaded |
 | Adventure, brigadier, Paper/Velocity API | provided by the platform | provided by the platform |
 | Caffeine, Gson | `libraries:` (Paper provides Gson at runtime, declared compileOnly) | shaded (only what the proxy needs) |
 
-Rationale: Paper's library loader keeps DB drivers out of the standalone jar and
-the cost is a network fetch at first startup (documented). PacketEvents is bundled
-because the only zero-install options are bundling or requiring the external
-PacketEvents plugin; the spec calls PacketEvents a required dependency, and
-bundling is the documented supported pattern (`PacketEvents.setAPI(...)`). The
-bundled library can be skipped entirely via `integrations.packetevents.enabled:
-false` (plugin keeps working with Paper API only). Velocity's artifact must work
-on a proxy without Maven, so it bundles everything.
+Rationale: Paper's `libraries:` loader only resolves from Maven Central, which
+would force an internet fetch on first startup and break offline servers. A single
+shaded artifact keeps installation trivial and offline-capable; unused drivers are
+never *loaded* (HikariCP gets an explicit `driverClassName`). Adventure and Gson are
+**not** shaded — the plugin classloader is child-first, so a second copy would make
+our `Component`s a different class than the server's on Paper 26.x. PacketEvents is
+bundled because the only zero-install options are bundling or requiring the
+external PacketEvents plugin; the spec calls PacketEvents a required dependency and
+bundling is the documented supported pattern (`PacketEvents.setAPI(...)`); it can
+be skipped entirely via `integrations.packetevents.enabled: false`. Velocity's
+artifact must work on a proxy without Maven, so it bundles everything.
 
 ## 6. Threading & scheduling
 

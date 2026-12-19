@@ -43,9 +43,9 @@ public final class TextRenderer {
             LegacyComponentSerializer.builder().character('§').hexColors().build();
 
     /** Legacy hex, e.g. {@code &#00FFFF}. */
-    private static final Pattern LEGACY_HEX = Pattern.compile("&#([0-9A-Fa-f]{6})");
+    private static final Pattern LEGACY_HEX = Pattern.compile("(?<!\\\\)&#([0-9A-Fa-f]{6})");
     /** BungeeCord hex, e.g. {@code §x§a§2§5§9§8§1}. */
-    private static final Pattern BUNGEE_HEX = Pattern.compile("(?:§x)?(?:§[0-9A-Fa-f]){6}");
+    private static final Pattern BUNGEE_HEX = Pattern.compile("(?<!\\\\)(?:§x)?(?:§[0-9A-Fa-f]){6}");
 
     /** A MiniMessage-like tag (named or hex color) that may legitimately appear in configuration strings. */
     private static final Pattern VALID_TAG =
@@ -71,7 +71,7 @@ public final class TextRenderer {
             java.util.Map.entry('m', "strikethrough"), java.util.Map.entry('n', "underlined"),
             java.util.Map.entry('o', "italic"), java.util.Map.entry('r', "reset"));
 
-    private static final Pattern LEGACY_CODE = Pattern.compile("[&§]([0-9a-fk-orA-FK-OR])");
+    private static final Pattern LEGACY_CODE = Pattern.compile("(?<!\\\\)[&§]([0-9a-fk-orA-FK-OR])");
 
     private static final Pattern SMALLCAPS = Pattern.compile(
             "<smallcaps>(.*?)</smallcaps>", Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
@@ -105,6 +105,7 @@ public final class TextRenderer {
 
         text = normalizeHex(text);
         text = legacyCodesToMini(text);
+        text = text.replace("\\&", "&").replace("\\§", "§");
         text = applySmallcaps(text);
 
         if (containsKnownTag(text)) {
@@ -152,6 +153,21 @@ public final class TextRenderer {
     /** Renders a raw string as plain text (never parsed as markup). Safe for user input. */
     public static Component literal(String text) {
         return Component.text(text == null ? "" : text);
+    }
+
+    /**
+     * Escapes user-supplied text so that it can be substituted into a formatted
+     * template (GUI item name/lore) without being interpreted as MiniMessage,
+     * legacy codes or hex colors. The rendered text is identical to the input.
+     */
+    public static String escapeLiteral(String text) {
+        if (text == null) {
+            return "";
+        }
+        return text.replace("\\", "\\\\")
+                .replace("<", "\\<")
+                .replace("&", "\\&")
+                .replace("§", "\\§");
     }
 
     /** A neutral gray placeholder used while async data loads. */

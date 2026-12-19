@@ -18,12 +18,14 @@ dependencies {
     // for bundling via PacketEvents.setAPI(...).
     implementation(libs.packetevents.spigot)
 
-    // Runtime libraries delivered via Paper's `libraries:` (Maven Central);
-    // compileOnly so the plugin jar stays small.
-    compileOnly(libs.hikaricp)
-    compileOnly(libs.sqlite.jdbc)
-    compileOnly(libs.mysql.connector)
-    compileOnly(libs.postgresql)
+    // Database pool + JDBC drivers are shaded so the plugin works offline and on
+    // every backend without Paper's Maven `libraries:` download. Only the driver of
+    // the configured backend is ever loaded (Hikari sets driverClassName lazily).
+    implementation(libs.hikaricp)
+    runtimeOnly(libs.sqlite.jdbc)
+    runtimeOnly(libs.mysql.connector)
+    runtimeOnly(libs.postgresql)
+
     compileOnly(libs.snakeyaml)
     compileOnly(libs.adventure.api)
     compileOnly(libs.adventure.text.minimessage)
@@ -49,8 +51,14 @@ tasks.processResources {
 
 tasks.shadowJar {
     archiveFileName.set("YuhaSkins-Paper-${project.version}.jar")
-    // Server classes must never be bundled.
+    // Server classes must never be bundled. Adventure and Gson are provided by
+    // the server (the plugin classloader is child-first, so bundling a second copy
+    // would make our Components a different class than the server's on 26.x).
     dependencies {
+        exclude(dependency("net.kyori:adventure-api:.*"))
+        exclude(dependency("net.kyori:adventure-key:.*"))
+        exclude(dependency("net.kyori:adventure-text-.*"))
+        exclude(dependency("com.google.code.gson:.*"))
         exclude(dependency("io.papermc.paper:paper-api:.*"))
         exclude(dependency("com.velocitypowered:velocity-api:.*"))
     }

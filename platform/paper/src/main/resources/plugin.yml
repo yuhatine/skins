@@ -1,0 +1,88 @@
+name: YuhaSkins
+version: ${version}
+main: cv.yuhatine.skins.paper.YuhaSkinsPlugin
+api-version: '1.21'
+author: [OC, Yuhatine]
+description: Lightweight, cross-platform Minecraft skin management plugin.
+website: https://github.com/yuhatine/skins
+load: STARTUP
+folia-supported: true
+commands:
+  yuhaskin:
+    description: Open the YuhaSkins skin menu.
+    usage: /yuhaskin [help]
+    aliases: [yuhaskins, yuhaskinmenu]
+    permission: yuhaskins.use
+  skin:
+    description: Manage your skin.
+    usage: /skin [help]
+    permission: yuhaskins.use
+permissions:
+  yuhaskins.use:
+    description: Use YuhaSkins (opens the menu).
+    default: true
+    children:
+      yuhaskins.gui: true
+      yuhaskins.skin.url: true
+      yuhaskins.skin.username: true
+      yuhaskins.skin.clear: true
+      yuhaskins.skin.update: true
+      yuhaskins.library: true
+  yuhaskins.gui:
+    description: Open the YuhaSkins menu.
+    default: true
+  yuhaskins.skin.url:
+    description: Change skins from an image URL.
+    default: true
+  yuhaskins.skin.username:
+    description: Change skins from a premium username.
+    default: true
+  yuhaskins.skin.clear:
+    description: Clear your selected skin.
+    default: true
+  yuhaskins.skin.update:
+    description: Re-fetch and re-apply your current skin.
+    default: true
+  yuhaskins.library:
+    description: Open and search your saved skin library.
+    default: true
+    children:
+      yuhaskins.library.save: true
+      yuhaskins.library.delete: true
+  yuhaskins.library.save:
+    description: Save skins to your library.
+    default: true
+  yuhaskins.library.delete:
+    description: Delete skins from your library.
+    default: true
+  yuhaskins.library.public:
+    description: Make library entries visible to other players.
+    default: false
+  yuhaskins.admin:
+    description: Administrator commands.
+    default: op
+    children:
+      yuhaskins.admin.reload: true
+      yuhaskins.admin.cache: true
+      yuhaskins.admin.database: true
+      yuhaskins.admin.others: true
+      yuhaskins.admin.bypass.cooldown: true
+      yuhaskins.admin.bypass.library-limit: true
+  yuhaskins.admin.reload:
+    description: Reload YuhaSkins configuration.
+    default: op
+  yuhaskins.admin.cache:
+    description: Clear YuhaSkins caches.
+    default: op
+  yuhaskins.admin.database:
+    description: Inspect the database status.
+    default: op
+  yuhaskins.admin.others:
+    description: Change other players' skins and inspect their libraries.
+    default: op
+  yuhaskins.admin.bypass.cooldown:
+    description: Ignore request cooldowns.
+    default: op
+  yuhaskins.admin.bypass.library-limit:
+    description: Ignore the per-player library size limit.
+    default: op

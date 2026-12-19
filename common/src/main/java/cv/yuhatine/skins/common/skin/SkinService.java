@@ -131,6 +131,28 @@ public final class SkinService implements SkinApi {
                         truncate(url, 200), texture, cv.yuhatine.skins.api.SkinChangeCause.USER_URL)));
     }
 
+    /** Persists and applies a validated Bedrock-converted texture (Tier 1). */
+    public CompletableFuture<SkinApplyResult> applyBedrock(UUID player, String gamertag, SkinTexture texture) {
+        String label = gamertag == null || gamertag.isBlank() ? "bedrock" : gamertag;
+        return singleFlight(player, () -> persistAndApply(player, null, SkinSourceType.BEDROCK, label, texture,
+                cv.yuhatine.skins.api.SkinChangeCause.BEDROCK));
+    }
+
+    /** Applies one of the player's own saved library entries. */
+    public CompletableFuture<SkinApplyResult> applyLibraryEntry(UUID player, String name) {
+        return singleFlight(player, () -> repository.findLibraryEntry(player, name)
+                .thenCompose(maybeEntry -> {
+                    if (maybeEntry.isEmpty()) {
+                        throw new CompletionException(new SkinApiException(
+                                SkinApiException.Reason.LIBRARY_ENTRY_NOT_FOUND,
+                                "Library entry not found: " + name));
+                    }
+                    SkinLibraryEntry entry = maybeEntry.get();
+                    return persistAndApply(player, null, SkinSourceType.LIBRARY, entry.name(), entry.texture(),
+                            cv.yuhatine.skins.api.SkinChangeCause.USER_LIBRARY);
+                }));
+    }
+
     @Override
     public CompletableFuture<Void> clear(UUID player) {
         return singleFlight(player, () -> repository.clearSelection(player)

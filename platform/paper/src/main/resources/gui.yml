@@ -1,0 +1,110 @@
+# GUI layout. Every text value accepts MiniMessage, legacy &/§ codes, &#RRGGBB hex
+# and PlaceholderAPI placeholders. Materials are Bukkit Material names.
+# Slots out of range are ignored with a warning; missing keys fall back to defaults.
+
+menus:
+  main:
+    title: "<gradient:#00FFFF:#1E90FF><bold>YuhaSkins</bold></gradient>"
+    size: 27
+    filler:
+      enabled: true
+      material: GRAY_STAINED_GLASS_PANE
+      name: " "
+    items:
+      url:
+        slot: 11
+        material: PAPER
+        name: "<yellow><bold>Change Skin (URL)</bold></yellow>"
+        lore:
+          - "<gray>Generate a skin from an image URL</gray>"
+          - "<gray>using <aqua>MineSkin</aqua>.</gray>"
+          - ""
+          - "<green>Click to enter a URL</green>"
+        action: url
+      username:
+        slot: 13
+        material: PLAYER_HEAD
+        texture:
+          player: own-player
+        name: "<yellow><bold>Change Skin (Username)</bold></yellow>"
+        lore:
+          - "<gray>Use the premium skin of any</gray>"
+          - "<gray>Minecraft username.</gray>"
+          - ""
+          - "<green>Click to enter a username</green>"
+        action: username
+      library:
+        slot: 15
+        material: CHEST
+        name: "<yellow><bold>Saved Skins</bold></yellow>"
+        lore:
+          - "<gray>Browse and apply your saved</gray>"
+          - "<gray>skins, or delete old ones.</gray>"
+          - ""
+          - "<green>Click to open your library</green>"
+        action: library
+      info:
+        slot: 22
+        material: PLAYER_HEAD
+        texture:
+          player: own-player
+        name: "<aqua><bold>Your Skin</bold></aqua>"
+        lore:
+          - "<gray>Show your current skin source.</gray>"
+          - ""
+          - "<green>Click for details</green>"
+        action: info
+
+  library:
+    title: "<gradient:#00FFFF:#1E90FF>Saved Skins</gradient>"
+    size: 54
+    # Entries fill slots 0 .. entry-slots-1 (row by row). Keep entry-slots <= size - 9.
+    entry-slots: 28
+    item:
+      name: "<yellow>{name}</yellow>"
+      lore:
+        - "<gray>Source: <white>{source}</white></gray>"
+        - "<gray>Owner: <white>{owner}</white></gray>"
+        - "<gray>Saved: <white>{date}</white></gray>"
+        - ""
+        - "<green>Left-click to apply</green>"
+        - "<red>Shift-right-click to delete</red>"
+    items:
+      prev:
+        slot: 45
+        material: ARROW
+        name: "<yellow>« Previous Page</yellow>"
+      next:
+        slot: 52
+        material: ARROW
+        name: "<yellow>Next Page »</yellow>"
+      info:
+        slot: 49
+        material: BOOK
+        name: "<aqua>Your Library</aqua>"
+      close:
+        slot: 53
+        material: BARRIER
+        name: "<red>Close</red>"
+      empty:
+        material: PAPER
+        name: "<gray>No saved skins yet</gray>"
+        lore:
+          - "<dark_gray>Use /skin save <name> to save your current skin.</dark_gray>"
+
+  confirm:
+    title: "<red>Are you sure?</red>"
+    size: 27
+    filler:
+      enabled: true
+      material: GRAY_STAINED_GLASS_PANE
+      name: " "
+    items:
+      confirm:
+        slot: 11
+        material: LIME_CONCRETE
+        name: "<green><bold>Confirm</bold></green>"
+      cancel:
+        slot: 15
+        material: RED_CONCRETE
+        name: "<red><bold>Cancel</bold></red>"

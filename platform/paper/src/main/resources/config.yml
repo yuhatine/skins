@@ -1,0 +1,42 @@
+# YuhaSkins general configuration.
+# All messages live in i18n/<language>.yml — this file only controls behaviour.
+
+general:
+  # English (default) or Indonesian.
+  language: en_US
+  # Extra diagnostic logging (never logs secrets or full URLs with query strings).
+  debug: false
+
+  skin-refresh:
+    # auto  = Paper PlayerProfile API + PacketEvents verification, corrective refresh
+    #         only when no PLAYER_INFO_UPDATE was observed (recommended)
+    # api   = Paper PlayerProfile API only (no packet listeners at all)
+    # packets = always run the corrective refresh (hide/show + profile resend)
+    # none  = never refresh
+    mode: auto
+    verify-after-ticks: 10
+
+  input:
+    # auto = Dialog API when the server supports it (Paper 1.21.7+/26.x), else anvil
+    # dialog / anvil = force one of them
+    dialog: auto
+    anvil-fallback: true
+
+  library:
+    # Entries shown per page (max 45, a 54-slot chest holds 45 after the nav row).
+    page-size: 28
+    max-entries-per-player: 100
+
+  # Seconds a player must wait between two external skin requests (0 = disabled).
+  # Per-player single-flight rejection always applies regardless of this value.
+  request-cooldown-seconds: 0
+
+mineskin:
+  # Optional MineSkin API key (msk_...). Leave empty for anonymous (stricter) limits.
+  # Use ${MINESKINS_API_KEY} to read it from an environment variable instead.
+  api-key: ""
+  base-url: "https://api.mineskin.org"
+  # Time budget for a full generation (queue submission + polling) or sync call.
+  request-timeout-seconds: 120
+  # Timeout for a single Mojang lookup.
+  mojang-timeout-seconds: 8

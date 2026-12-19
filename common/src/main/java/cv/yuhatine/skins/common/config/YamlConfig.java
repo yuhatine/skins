@@ -64,6 +64,11 @@ public final class YamlConfig {
         return loaded.isEmpty() ? defaultsConfig : loaded.mergeDefaults(defaults);
     }
 
+    /** Loads a YAML document from a stream (used for bundled i18n resources). */
+    public static YamlConfig load(InputStream resource) {
+        return loadResource(resource);
+    }
+
     private static YamlConfig loadResource(InputStream resource) {
         if (resource == null) {
             return empty();

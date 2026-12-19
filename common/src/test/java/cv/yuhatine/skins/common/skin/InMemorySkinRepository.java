@@ -102,6 +102,21 @@ final class InMemorySkinRepository implements SkinRepository {
     }
 
     @Override
+    public synchronized CompletableFuture<List<SkinLibraryEntry>> searchLibrary(UUID player, String query, int limit) {
+        String needle = query == null ? "" : query.trim().toLowerCase(java.util.Locale.ROOT);
+        List<SkinLibraryEntry> result = new ArrayList<>();
+        for (SkinLibraryEntry entry : libraries.getOrDefault(player, List.of())) {
+            if (entry.name().toLowerCase(java.util.Locale.ROOT).contains(needle)) {
+                result.add(entry);
+            }
+            if (result.size() >= limit) {
+                break;
+            }
+        }
+        return CompletableFuture.completedFuture(result);
+    }
+
+    @Override
     public synchronized CompletableFuture<Long> countLibrary(UUID player) {
         return CompletableFuture.completedFuture((long) libraries.getOrDefault(player, List.of()).size());
     }

@@ -1,0 +1,68 @@
+prefix: "<gray>[<aqua>YuhaSkins</aqua>]</gray>"
+
+messages:
+  skin-applied: "<green>Your skin has been updated.</green> <dark_gray>({source})</dark_gray>"
+  skin-unchanged: "<gray>Your skin is already up to date.</gray>"
+  skin-cleared: "<green>Your skin selection was cleared.</green>"
+  skin-updated: "<green>Your skin was re-fetched and re-applied.</green>"
+  no-permission: "<red>You do not have permission.</red>"
+
+  errors:
+    invalid-username: "<red>Invalid Minecraft username.</red> <dark_gray>({error})</dark_gray>"
+    invalid-url: "<red>Invalid skin URL.</red> <dark_gray>({error})</dark_gray>"
+    url-not-allowed: "<red>That URL is not allowed.</red> <dark_gray>({error})</dark_gray>"
+    skin-not-found: "<red>Skin not found.</red> <dark_gray>({error})</dark_gray>"
+    rate-limited: "<red>Too many requests — try again in {seconds}s.</red>"
+    invalid-image: "<red>That image is not a valid skin.</red> <dark_gray>({error})</dark_gray>"
+    invalid-texture: "<red>The skin data could not be read.</red> <dark_gray>({error})</dark_gray>"
+    service-unavailable: "<red>The skin service is temporarily unavailable.</red> <dark_gray>({error})</dark_gray>"
+    database-error: "<red>Database operation failed.</red> <dark_gray>({error})</dark_gray>"
+    library-full: "<red>Your skin library is full.</red>"
+    library-exists: "<red>You already have a skin with that name.</red>"
+    library-not-found: "<red>No saved skin with that name.</red>"
+    request-in-progress: "<yellow>Please wait — your previous request is still running.</yellow>"
+    no-selection: "<red>You have no skin selected.</red>"
+    input-unavailable: "<red>Text input is not available on this server.</red>"
+    empty-input: "<red>Please enter a value.</red>"
+    generic: "<red>Something went wrong.</red> <dark_gray>({error})</dark_gray>"
+
+  command:
+    help-header: "<aqua><bold>YuhaSkins commands</bold></aqua>"
+    unknown: "<red>Unknown command:</red> <gray>{input}</gray>"
+    usage: "<gray>Usage:</gray> <white>{usage}</white>"
+    player-only: "<red>This command can only be used by a player.</red>"
+    target-offline: "<red>{player} is not online.</red>"
+    target-unknown: "<red>Unknown player:</red> <gray>{player}</gray>"
+
+  info:
+    none: "<gray>You have no skin selected — you are using your own skin.</gray>"
+    current: "<aqua>Current skin</aqua> <gray>—</gray> <white>{source}</white> <gray>({value})</gray>"
+    current-detail: "<dark_gray>model: {model} · revision: {revision}</dark_gray>"
+
+  library:
+    saved: "<green>Saved skin</green> <white>{name}</white>"
+    deleted: "<green>Deleted skin</green> <white>{name}</white>"
+    search-header: "<aqua>Found {count} skins matching</aqua> <white>{query}</white>"
+    search-empty: "<gray>No saved skins match</gray> <white>{query}</white>"
+
+  confirm:
+    delete-title: "<red>Delete skin <white>{name}</white>?</red>"
+
+  input:
+    confirm: "<green>Confirm</green>"
+    cancel: "<red>Cancel</red>"
+    url:
+      title: "<gradient:#00FFFF:#1E90FF>Skin URL</gradient>"
+      label: "<gray>Paste an https image URL of a skin (64x64 or 64x32 PNG)</gray>"
+    username:
+      title: "<gradient:#00FFFF:#1E90FF>Username</gradient>"
+      label: "<gray>Enter a Minecraft username (e.g. Notch, Dream, Steve, Alex)</gray>"
+
+  admin:
+    reloaded: "<green>YuhaSkins configuration reloaded.</green>"
+    cache-cleared: "<green>YuhaSkins caches cleared.</green>"
+    database-status: "<aqua>Storage</aqua> <white>{backend}</white> <gray>|</gray> available: <white>{available}</white> <gray>|</gray> schema: <white>{schema}</white> <gray>|</gray> pool: <white>{active}/{idle}</white> <gray>|</gray> latency: <white>{latency}ms</white>"
+    set-done: "<green>Updated skin for</green> <white>{player}</white>"
+    reset-done: "<green>Cleared skin for</green> <white>{player}</white>"
+    library-header: "<aqua>{player}</aqua> <gray>has</gray> <white>{count}</white> <gray>saved skins</gray>"
+    library-deleted: "<green>Deleted</green> <white>{name}</white> <gray>from</gray> <white>{player}</white>"

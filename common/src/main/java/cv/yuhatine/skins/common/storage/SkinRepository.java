@@ -6,6 +6,7 @@ import cv.yuhatine.skins.api.SkinSelection;
 import cv.yuhatine.skins.api.SkinSourceType;
 import cv.yuhatine.skins.api.SkinTexture;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -43,6 +44,9 @@ public interface SkinRepository extends AutoCloseable {
     CompletableFuture<SkinLibraryPage> libraryPage(UUID player, int page, int pageSize);
 
     CompletableFuture<Void> deleteLibraryEntry(UUID player, String name);
+
+    /** Library entries whose display name contains {@code query} (case-insensitive). */
+    CompletableFuture<List<SkinLibraryEntry>> searchLibrary(UUID player, String query, int limit);
 
     CompletableFuture<Long> countLibrary(UUID player);
 

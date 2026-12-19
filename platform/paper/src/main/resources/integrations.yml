@@ -1,0 +1,29 @@
+# Optional integrations. Every integration is soft: YuhaSkins runs normally when
+# the plugin or API is absent.
+
+placeholderapi:
+  enabled: true
+
+# PacketEvents is bundled with YuhaSkins (no separate plugin required).
+# Set enabled: false to skip initialisation entirely (Paper API refresh only).
+packetevents:
+  enabled: true
+
+# Floodgate already converts Bedrock skins into Java-compatible textures and applies
+# them itself. YuhaSkins only adds an optional fallback lookup when no textures
+# property is present after the grace period. Nothing is ever uploaded.
+floodgate:
+  enabled: true
+
+geyser:
+  enabled: true
+
+bedrock:
+  grace-period-seconds: 10
+  global-api:
+    # GET https://api.geysermc.org/v2/skin/<xuid> — only queried when Floodgate did
+    # not provide a textures property in time. Set enabled: false for strict tier 0.
+    enabled: true
+  # Extra hosts accepted for texture URLs inside converted Bedrock properties
+  # (the default official host textures.minecraft.net is always allowed).
+  allowed-texture-hosts: []

@@ -1,0 +1,62 @@
+# YuhaSkins permission reference (documentation + recommended defaults).
+# The effective defaults are declared in plugin.yml; this file mirrors them for
+# administrators. Editing this file does not change permissions — use a permission
+# plugin (LuckPerms, etc.) to grant or revoke nodes.
+
+permissions:
+  yuhaskins.use:
+    default: true
+    description: Base access to /skin and /yuhaskin.
+    children: [yuhaskins.gui, yuhaskins.skin.url, yuhaskins.skin.username, yuhaskins.skin.clear,
+               yuhaskins.skin.update, yuhaskins.library]
+  yuhaskins.gui:
+    default: true
+    description: Open the main GUI.
+  yuhaskins.skin.url:
+    default: true
+    description: Apply skins from image URLs (MineSkin).
+  yuhaskins.skin.username:
+    default: true
+    description: Apply skins from premium usernames (Mojang).
+  yuhaskins.skin.clear:
+    default: true
+    description: Clear your selected skin.
+  yuhaskins.skin.update:
+    default: true
+    description: Re-fetch and re-apply your current skin.
+  yuhaskins.library:
+    default: true
+    description: Open and search your saved skin library.
+  yuhaskins.library.save:
+    default: true
+    description: Save your current skin to your library.
+  yuhaskins.library.delete:
+    default: true
+    description: Delete entries from your own library.
+  yuhaskins.library.public:
+    default: false
+    description: Share library entries publicly.
+  yuhaskins.admin:
+    default: op
+    description: Parent of all administrator nodes.
+    children: [yuhaskins.admin.reload, yuhaskins.admin.cache, yuhaskins.admin.database,
+               yuhaskins.admin.others, yuhaskins.admin.bypass.cooldown,
+               yuhaskins.admin.bypass.library-limit]
+  yuhaskins.admin.reload:
+    default: op
+    description: /skin admin reload
+  yuhaskins.admin.cache:
+    default: op
+    description: /skin admin cache clear
+  yuhaskins.admin.database:
+    default: op
+    description: /skin admin database status
+  yuhaskins.admin.others:
+    default: op
+    description: Change other players' skins and inspect their libraries.
+  yuhaskins.admin.bypass.cooldown:
+    default: op
+    description: Ignore request cooldowns.
+  yuhaskins.admin.bypass.library-limit:
+    default: op
+    description: Ignore the per-player library size limit.

@@ -6,6 +6,7 @@ package cv.yuhatine.skins.api;
 public enum SkinChangeCause {
     USER_USERNAME,
     USER_URL,
+    USER_LIBRARY,
     ADMIN,
     JOIN_SYNC,
     BEDROCK,

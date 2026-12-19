@@ -35,7 +35,7 @@ public final class DataSourceFactory {
         if (settings.type() == DatabaseType.SQLITE) {
             // WAL keeps readers unblocked by the single writer; busy_timeout retries
             // on locked files instead of failing immediately.
-            config.setConnectionInitSql("PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL;");
+            config.setConnectionInitSql("PRAGMA busy_timeout = 5000");
         }
         config.addDataSourceProperty("cachePrepStmts", "true");
         config.addDataSourceProperty("prepStmtCacheSize", "25");
@@ -45,8 +45,12 @@ public final class DataSourceFactory {
             logger.accept("Storage: pool created for " + settings.type().id());
             return dataSource;
         } catch (RuntimeException ex) {
+            Throwable root = ex;
+            while (root.getCause() != null) {
+                root = root.getCause();
+            }
             throw new StorageException("Could not connect to " + settings.type().id()
-                    + " (" + ex.getClass().getSimpleName() + ")", ex);
+                    + " (" + ex.getClass().getSimpleName() + ": " + root.getMessage() + ")", ex);
         }
     }
 
