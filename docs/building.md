@@ -22,7 +22,7 @@
 | Jar | Contents |
 |---|---|
 | `YuhaSkins-Paper-<ver>.jar` | `api` + `common` + `storage` + `platform/paper` + bundled PacketEvents 2.15.1 (spigot+api) + HikariCP + SQLite/MySQL/PostgreSQL drivers. No `com.velocitypowered` classes, no server classes, no Adventure/Gson (server-provided). |
-| `YuhaSkins-Velocity-<ver>.jar` | `api` + `common` + `storage` + `platform/velocity` + PacketEvents velocity + HikariCP + drivers. No `org.bukkit`/`io.papermc` classes, no `com.velocitypowered` classes. |
+| `YuhaSkins-Velocity-<ver>.jar` | `api` + `common` + `storage` + `platform/velocity` + PacketEvents velocity + HikariCP + drivers (Velocity module classes target Java 25; Velocity 4.x requires Java 25). No `org.bukkit`/`io.papermc` classes, no `com.velocitypowered` classes. |
 | `test-driver-<ver>.jar` | CI-only driver plugin, never shipped |
 
 Size note: the Paper jar is ~24 MB because the JDBC drivers (notably SQLite,
