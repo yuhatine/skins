@@ -2,17 +2,18 @@ plugins {
     id("yuhaskin.shadow-conventions")
 }
 
-// Velocity 4.x runs on Java 25; its API is compiled for Java 25 (class file 69).
-// We compile with the JDK 25 toolchain and emit Java 21 bytecode (class file 65),
-// which runs on the Java 25 runtime required by Velocity.
+// Velocity 4.x requires Java 25 and its API is compiled for Java 25 (class file 69),
+// so this module also targets Java 25 (unlike the Paper artifact, which must stay
+// on Java 21 bytecode to run on Paper 1.21.x servers).
 java {
     toolchain {
         languageVersion.set(JavaLanguageVersion.of(25))
     }
 }
 
+// The shared java-conventions plugin defaults to `--release 21`; override it here.
 tasks.withType<JavaCompile>().configureEach {
-    options.release.set(21)
+    options.release.set(25)
 }
 
 dependencies {
@@ -62,15 +63,4 @@ tasks.shadowJar {
 
 tasks.named<Jar>("jar") {
     enabled = false
-}
-
-// velocity-api 4.4.1 declares JVM 25 compatibility, but we emit Java 21 bytecode
-// (`release 21`) so the dependency attribute must be relaxed for this module.
-val velocityJvmVersion = org.gradle.api.attributes.Attribute.of("org.gradle.jvm.version", Int::class.javaObjectType)
-configurations.configureEach {
-    if (isCanBeResolved) {
-        attributes {
-            attribute(velocityJvmVersion, 25)
-        }
-    }
 }
