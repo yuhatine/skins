@@ -70,8 +70,9 @@ skin refresh is being verified.
 
 - Minecraft/Paper **1.21.x** runs on **Java 21**; Paper **26.1+** runs on **Java 25**.
 - Velocity **4.x** runs on **Java 25**.
-- YuhaSkins emits Java 21 bytecode for every module (Velocity included), so the
-  Paper jar runs on both Java 21 and Java 25 servers.
+- The Paper artifact is Java 21 bytecode, so it runs on both Java 21 (1.21.x) and
+  Java 25 (26.x) servers. The Velocity artifact is Java 25 bytecode because
+  Velocity 4.x requires Java 25 to run.
 
 ## Installation
 
