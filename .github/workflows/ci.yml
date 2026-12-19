@@ -41,6 +41,8 @@ jobs:
   velocity-detect:
     name: Detect Velocity module
     runs-on: ubuntu-latest
+    outputs:
+      present: ${{ steps.check.outputs.present }}
     steps:
       - uses: actions/checkout@v5
       - id: check
