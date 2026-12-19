@@ -1,0 +1,91 @@
+plugins {
+    id("yuhaskin.shadow-conventions")
+}
+
+dependencies {
+    api(project(":api"))
+    api(project(":common"))
+    api(project(":storage"))
+
+    // Platform APIs (provided by Paper at runtime)
+    compileOnly(libs.paper.api)
+    compileOnly(libs.placeholderapi)
+    compileOnly(libs.floodgate.api)
+    compileOnly(libs.geyser.api)
+
+    // PacketEvents is bundled (not on Maven Central, so Paper's `libraries:`
+    // loader cannot resolve it). Shaded unrelocated on purpose: PE is designed
+    // for bundling via PacketEvents.setAPI(...).
+    implementation(libs.packetevents.spigot)
+
+    // Runtime libraries delivered via Paper's `libraries:` (Maven Central);
+    // compileOnly so the plugin jar stays small.
+    compileOnly(libs.hikaricp)
+    compileOnly(libs.sqlite.jdbc)
+    compileOnly(libs.mysql.connector)
+    compileOnly(libs.postgresql)
+    compileOnly(libs.snakeyaml)
+    compileOnly(libs.adventure.api)
+    compileOnly(libs.adventure.text.minimessage)
+    compileOnly(libs.adventure.text.serializer.legacy)
+    compileOnly(libs.gson)
+
+    testImplementation(libs.paper.api)
+    testImplementation(libs.snakeyaml)
+    testImplementation(libs.adventure.api)
+    testImplementation(libs.adventure.text.minimessage)
+    testImplementation(libs.adventure.text.serializer.legacy)
+    testImplementation(libs.gson)
+}
+
+// Expand the plugin version into plugin.yml
+tasks.processResources {
+    val props = mapOf("version" to project.version.toString())
+    inputs.properties(props)
+    filesMatching(listOf("plugin.yml")) {
+        expand(props)
+    }
+}
+
+tasks.shadowJar {
+    archiveFileName.set("YuhaSkins-Paper-${project.version}.jar")
+    // Server classes must never be bundled.
+    dependencies {
+        exclude(dependency("io.papermc.paper:paper-api:.*"))
+        exclude(dependency("com.velocitypowered:velocity-api:.*"))
+    }
+}
+
+tasks.named<Jar>("jar") {
+    // The shadow jar is the deployable artifact.
+    enabled = false
+}
+
+// ---------------------------------------------------------------------------
+// API-drift guard: recompile every main source against the NEWEST paper-api
+// with a Java 25 toolchain and `--release 21` (bytecode 65). Catches APIs that
+// exist in 1.21.11 but were removed/changed in 26.x (or vice versa) before a
+// runtime smoke test would.
+// ---------------------------------------------------------------------------
+val paperModern: Configuration by configurations.creating
+dependencies {
+    paperModern(libs.paper.api.modern)
+    paperModern(libs.placeholderapi)
+    paperModern(libs.floodgate.api)
+    paperModern(libs.geyser.api)
+    paperModern(libs.packetevents.spigot)
+}
+
+val compatCompile by tasks.registering(JavaCompile::class) {
+    group = "verification"
+    description = "Compiles main sources against the newest paper-api to detect API drift."
+    source = sourceSets.main.get().allJava
+    classpath = paperModern
+    options.release.set(21)
+    options.encoding = "UTF-8"
+    options.compilerArgs.add("-Xlint:-options")
+    javaCompiler.set(javaToolchains.compilerFor {
+        languageVersion.set(JavaLanguageVersion.of(25))
+    })
+    destinationDirectory.set(layout.buildDirectory.dir("compat-classes"))
+}
