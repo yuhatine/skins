@@ -9,19 +9,22 @@
 set -euo pipefail
 
 MC_VERSION="${1:-1.21.11}"
+PROJECT="${SERVER_PROJECT:-paper}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
-RUNTIME="$ROOT/test-runtime/paper-$MC_VERSION"
+RUNTIME="$ROOT/test-runtime/$PROJECT-$MC_VERSION"
 PLUGIN_JAR="$ROOT/platform/paper/build/libs/YuhaSkins-Paper-1.0.0.jar"
+DRIVER_JAR="$ROOT/test-driver/build/libs/test-driver-1.0.0.jar"
 
 [ -f "$PLUGIN_JAR" ] || { echo "Build first: ./gradlew :platform:paper:shadowJar" >&2; exit 1; }
+[ -f "$DRIVER_JAR" ] || { echo "Build first: ./gradlew :test-driver:jar" >&2; exit 1; }
 
 mkdir -p "$RUNTIME/plugins" "$RUNTIME/logs"
 
 # --- download Paper jar via Fill API v3 (v2 api.papermc.io is sunset) ---
 if [ ! -f "$RUNTIME/paper.jar" ]; then
-  echo "[smoke] downloading Paper $MC_VERSION ..."
-  BUILD_JSON="$(curl -sf "https://fill.papermc.io/v3/projects/paper/versions/$MC_VERSION/builds?limit=1")"
+  echo "[smoke] downloading $PROJECT $MC_VERSION ..."
+  BUILD_JSON="$(curl -sf "https://fill.papermc.io/v3/projects/$PROJECT/versions/$MC_VERSION/builds?limit=1")"
   URL="$(echo "$BUILD_JSON" | python3 -c "
 import json,sys
 d=json.load(sys.stdin)
@@ -36,7 +39,7 @@ print(json.load(sys.stdin)[0]['downloads']['server:default']['checksums']['sha25
   echo "$SHA  $RUNTIME/paper.jar" | sha256sum -c -
 fi
 
-cp "$PLUGIN_JAR" "$RUNTIME/plugins/"
+cp "$PLUGIN_JAR" "$DRIVER_JAR" "$RUNTIME/plugins/"
 
 # PacketEvents is bundled inside YuhaSkins (no external PacketEvents plugin needed).
 
@@ -63,7 +66,7 @@ database:
     file: "data/yuhaskins.db"
 EOF
 
-echo "[smoke] starting Paper $MC_VERSION (headless)..."
+echo "[smoke] starting $PROJECT $MC_VERSION (headless)..."
 rm -f logs/latest.log
 set +e
 # Feed console commands after the server reports "Done".
@@ -72,6 +75,10 @@ set +e
   sleep 5
   echo "skin help"
   sleep 3
+  echo "skin admin cache clear"
+  sleep 2
+  echo "skin admin reload"
+  sleep 2
   echo "skin admin database status"
   sleep 3
   echo "skin info"
@@ -87,7 +94,7 @@ echo "=== YuhaSkins log lines ==="
 grep -iE "yuhaskins|YuhaSkins" "$LOG" console.log 2>/dev/null | grep -vE "^\s*$" | head -40
 
 FAIL=0
-for needle in "YuhaSkins enabled" "Storage ready"; do
+for needle in "YuhaSkins enabled" "Storage ready" "DRIVER: PASS"; do
   if ! grep -q "$needle" logs/latest.log console.log 2>/dev/null; then
     echo "[smoke] MISSING: $needle"
     FAIL=1
@@ -115,8 +122,8 @@ else
 fi
 
 if [ "$FAIL" = "0" ]; then
-  echo "[smoke] PASS (paper $MC_VERSION)"
+  echo "[smoke] PASS ($PROJECT $MC_VERSION)"
 else
-  echo "[smoke] FAIL (paper $MC_VERSION) — see $RUNTIME/console.log"
+  echo "[smoke] FAIL ($PROJECT $MC_VERSION) — see $RUNTIME/console.log"
 fi
 exit $FAIL

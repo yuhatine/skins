@@ -1,0 +1,4 @@
+# CI-only configuration for the YuhaSkins test driver.
+live: true
+mineskin: false
+delay-ticks: 40

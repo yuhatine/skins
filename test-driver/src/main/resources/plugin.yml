@@ -1,0 +1,7 @@
+name: YuhaSkinsTestDriver
+version: ${version}
+main: cv.yuhatine.skins.driver.TestDriverPlugin
+api-version: '1.21'
+author: YuhaSkins CI
+description: CI-only smoke driver for YuhaSkins (never shipped).
+softdepend: [YuhaSkins]

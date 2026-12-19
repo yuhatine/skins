@@ -1,0 +1,139 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to release (must match gradle.properties), e.g. 1.0.0'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  verify-and-publish:
+    name: Verify, build and publish
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Resolve version
+        id: v
+        run: |
+          PROP_VERSION="$(grep -E '^version=' gradle.properties | cut -d= -f2 | tr -d '[:space:]')"
+          if [ "${{ github.event_name }}" = "push" ]; then
+            TAG_VERSION="${GITHUB_REF_NAME#v}"
+          else
+            TAG_VERSION="${{ inputs.version }}"
+          fi
+          echo "version=$PROP_VERSION" >> "$GITHUB_OUTPUT"
+          if [ "$PROP_VERSION" != "$TAG_VERSION" ]; then
+            echo "::error::Version mismatch: gradle.properties=$PROP_VERSION release=$TAG_VERSION"
+            exit 1
+          fi
+          if [ "${GITHUB_REF_TYPE:-}" = "tag" ] && [ "$GITHUB_REF_NAME" != "v$PROP_VERSION" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match v$PROP_VERSION"
+            exit 1
+          fi
+          echo "Release version: $PROP_VERSION"
+
+      - name: Version consistency check (descriptors + changelog)
+        run: ./gradlew :platform:paper:verifyReleaseMetadata --stacktrace
+
+      - name: Full build and tests
+        run: ./gradlew clean build --stacktrace
+
+      - name: Build deployable artifacts
+        run: |
+          ./gradlew :platform:paper:shadowJar :test-driver:jar --stacktrace
+          if [ -f platform/velocity/build.gradle.kts ]; then
+            ./gradlew :platform:velocity:shadowJar --stacktrace
+          fi
+
+      - name: Verify artifact contents
+        run: |
+          set -euo pipefail
+          V="${{ steps.v.outputs.version }}"
+          PAPER="platform/paper/build/libs/YuhaSkins-Paper-$V.jar"
+          test -f "$PAPER"
+          if unzip -l "$PAPER" | grep -q 'com/velocitypowered'; then
+            echo "::error::Velocity classes leaked into the Paper jar"; exit 1
+          fi
+          unzip -p "$PAPER" plugin.yml | grep -q "version: $V"
+          if [ -f "platform/velocity/build/libs/YuhaSkins-Velocity-$V.jar" ]; then
+            VELO="platform/velocity/build/libs/YuhaSkins-Velocity-$V.jar"
+            if unzip -l "$VELO" | grep -qE 'org/bukkit/|io/papermc/'; then
+              echo "::error::Paper/Bukkit classes leaked into the Velocity jar"; exit 1
+            fi
+          fi
+
+      - name: Headless smoke test (Paper 1.21.11)
+        run: bash scripts/smoke/run-paper.sh 1.21.11
+
+      - name: Collect artifacts and checksums
+        run: |
+          set -euo pipefail
+          V="${{ steps.v.outputs.version }}"
+          mkdir -p dist
+          cp "platform/paper/build/libs/YuhaSkins-Paper-$V.jar" dist/
+          if [ -f "platform/velocity/build/libs/YuhaSkins-Velocity-$V.jar" ]; then
+            cp "platform/velocity/build/libs/YuhaSkins-Velocity-$V.jar" dist/
+          fi
+          (cd dist && sha256sum *.jar > SHA256SUMS)
+          ls -la dist
+
+      - name: Ensure tag does not already have a published release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="${{ steps.v.outputs.version }}"
+          if gh release view "v$V" >/dev/null 2>&1; then
+            echo "::error::Release v$V already exists — refusing to overwrite"
+            exit 1
+          fi
+
+      - name: Create tag (workflow_dispatch only)
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          V="${{ steps.v.outputs.version }}"
+          if git rev-parse "v$V" >/dev/null 2>&1; then
+            echo "Tag v$V already exists, using it"
+          else
+            git tag -a "v$V" -m "YuhaSkins $V"
+            git push origin "v$V"
+          fi
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="${{ steps.v.outputs.version }}"
+          NOTES="$(mktemp)"
+          {
+            echo "## YuhaSkins $V"
+            echo
+            echo "### Artifacts"
+            ls dist/*.jar | xargs -n1 basename | sed 's/^/- /'
+            echo
+            echo "### Verification"
+            echo "- CI build + unit tests: passed on this workflow run"
+            echo "- Headless Paper 1.21.11 smoke test with live API driver: passed"
+            echo "- Artifact content checks (platform isolation, version): passed"
+            echo
+            echo "### Compatibility (see docs for the full matrix)"
+            echo "- Paper 1.21.x (Java 21) and 26.x (Java 25), Folia — Paper artifact"
+            echo "- Velocity 4.4.x — Velocity artifact, when attached"
+            echo
+            echo "### Changelog"
+            awk -v ver="$V" 'BEGIN{p=0} $0 ~ "^## \\["ver"\\]"{p=1} p && /^## \[/ && $0 !~ "^## \\["ver"\\]"{exit} p{print}' CHANGELOG.md
+          } > "$NOTES"
+          gh release create "v$V" dist/* --title "YuhaSkins $V" --notes-file "$NOTES"
