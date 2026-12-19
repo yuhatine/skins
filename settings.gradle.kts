@@ -24,5 +24,5 @@ rootProject.name = "yuhaskins"
 
 // Paper platform modules live on `master`; Velocity modules live on the `velo` branch.
 // Version branches merge both.
-include(":api", ":common", ":storage", ":platform:paper", ":test-driver")
+include(":api", ":common", ":storage", ":platform:paper", ":platform:velocity", ":test-driver")
 includeBuild("build-logic")
