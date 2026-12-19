@@ -64,3 +64,15 @@ tasks.shadowJar {
 tasks.named<Jar>("jar") {
     enabled = false
 }
+
+// velocity-api 4.4.1 declares JVM 25 compatibility. When Gradle itself runs on a
+// JDK 21 daemon (CI matrix) the resolvable configurations would otherwise be
+// matched against JVM 21 and fail to resolve; pin the attribute to 25.
+val velocityJvmVersion = org.gradle.api.attributes.Attribute.of("org.gradle.jvm.version", Int::class.javaObjectType)
+configurations.configureEach {
+    if (isCanBeResolved) {
+        attributes {
+            attribute(velocityJvmVersion, 25)
+        }
+    }
+}
