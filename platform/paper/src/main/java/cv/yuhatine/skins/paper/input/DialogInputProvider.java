@@ -44,11 +44,11 @@ final class DialogInputProvider {
                 .type(DialogType.confirmation(
                         ActionButton.builder(confirmLabel)
                                 .width(120)
-                                .action(DialogAction.customClick(INPUT_KEY, BinaryTagHolder.of("{}")))
+                                .action(DialogAction.customClick(INPUT_KEY, BinaryTagHolder.binaryTagHolder("{}")))
                                 .build(),
                         ActionButton.builder(cancelLabel)
                                 .width(120)
-                                .action(DialogAction.customClick(CANCEL_KEY, BinaryTagHolder.of("{}")))
+                                .action(DialogAction.customClick(CANCEL_KEY, BinaryTagHolder.binaryTagHolder("{}")))
                                 .build())));
         player.showDialog(dialog);
     }

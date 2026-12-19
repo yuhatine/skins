@@ -30,7 +30,20 @@ class PostgresqlRepositoryTest extends SkinRepositoryContractTest {
 
     @BeforeEach
     void start() throws Exception {
+        clean();
         setUp();
+    }
+
+    /** The container is shared across test methods: reset the tables each time. */
+    private void clean() throws Exception {
+        try (java.sql.Connection connection = java.sql.DriverManager.getConnection(
+                POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
+             java.sql.Statement statement = connection.createStatement()) {
+            statement.execute("DELETE FROM ys_library");
+            statement.execute("DELETE FROM ys_players");
+            statement.execute("DELETE FROM ys_skins");
+            statement.execute("DELETE FROM ys_skin_textures");
+        }
     }
 
     @AfterEach
