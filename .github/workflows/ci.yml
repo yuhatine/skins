@@ -38,9 +38,23 @@ jobs:
           path: platform/paper/build/libs/YuhaSkins-Paper-*.jar
           if-no-files-found: error
 
+  velocity-detect:
+    name: Detect Velocity module
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - id: check
+        run: |
+          if [ -f platform/velocity/build.gradle.kts ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          fi
+
   velocity:
     name: Velocity build & tests (JDK 25)
-    if: github.ref == 'refs/heads/velo'
+    needs: velocity-detect
+    if: needs.velocity-detect.outputs.present == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
