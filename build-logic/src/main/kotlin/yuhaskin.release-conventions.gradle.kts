@@ -6,7 +6,7 @@
  * classpath — referencing build-logic classes directly from a module build script
  * fails on a clean CI checkout.
  */
-tasks.register<cv.yuhatine.build.VerifyReleaseMetadataTask>("verifyReleaseMetadata") {
+tasks.register("verifyReleaseMetadata", cv.yuhatine.build.VerifyReleaseMetadataTask::class.java) {
     group = "verification"
     description = "Checks that the release version is consistent across all metadata."
     version.set(project.version.toString())
