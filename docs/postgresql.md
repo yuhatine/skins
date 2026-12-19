@@ -21,5 +21,5 @@ database:
 ## Verification
 
 `PostgresqlRepositoryTest` runs the repository contract against a real PostgreSQL 16
-container through Testcontainers (skipped without Docker, runs in CI). Not yet
-executed in the development sandbox — see `plans/testing-plan.md`.
+container through Testcontainers (skipped without Docker). It **passed in GitHub
+Actions CI on 2026-12-19**.

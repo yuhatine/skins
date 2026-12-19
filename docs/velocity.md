@@ -56,7 +56,11 @@ join-sync applies the skin on join — login is never delayed by a slow database
 
 - Headless smoke: **passed on Velocity 4.4.1** (plugin loads, storage ready, `/yuhaskins
   status` reports `available: true`).
-- Multi-backend network test (Velocity + two Paper backends + MySQL): designed in
-  `plans/testing-plan.md`, runs in GitHub Actions; **not executed in the development
-  sandbox** (no Docker there). Do not treat proxy support as fully verified until
-  that CI job passes.
+- CI builds the Velocity module on JDK 25 on the `velo` branch and on version
+  branches (verified green on 2026-12-19), and the release workflow builds, checks
+  and smoke-tests both artifacts before publishing.
+- Multi-backend network test (Velocity + two Paper backends + MySQL, real player
+  switching): **not automated yet**. Shared-database revision semantics are covered
+  by the MySQL/PostgreSQL repository contract tests (passed in CI), but a full
+  two-backend network run with real clients is still a manual/planned verification
+  item — do not treat it as verified.
