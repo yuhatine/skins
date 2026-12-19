@@ -1,0 +1,68 @@
+name: Prepare release
+
+# Creates a production version branch from the release-ready commit (optionally
+# merging the Velocity branch) and pushes it. The tag is pushed by release.yml after
+# all checks pass, so a tag can never exist without a green release build.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version, e.g. 1.0.0 (must exist in gradle.properties and CHANGELOG.md)'
+        required: true
+      source-branch:
+        description: 'Source branch (master for Paper-only releases)'
+        required: true
+        default: 'master'
+      merge-velo:
+        description: 'Also merge velo so the version branch contains both platforms'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Verify version exists in metadata
+        run: |
+          V="${{ inputs.version }}"
+          grep -q "^version=$V$" gradle.properties || { echo "::error::gradle.properties has no version=$V"; exit 1; }
+          grep -q "## \[$V\]" CHANGELOG.md || { echo "::error::CHANGELOG.md has no section for $V"; exit 1; }
+
+      - name: Create or fast-forward the version branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          V="${{ inputs.version }}"
+          if git rev-parse -q --verify "refs/heads/$V" >/dev/null; then
+            echo "::error::Version branch $V already exists — never reuse or overwrite a version branch"
+            exit 1
+          fi
+          git switch -c "$V" "${{ inputs.source-branch }}"
+          if [ "${{ inputs.merge-velo }}" = "true" ]; then
+            if git rev-parse -q --verify "refs/heads/velo" >/dev/null; then
+              git merge --no-ff velo -m "Merge velo into $V (both platform release trees)"
+            else
+              echo "velo branch not found — publishing a Paper-only release"
+            fi
+          fi
+          ./gradlew build --stacktrace
+          ./gradlew :platform:paper:shadowJar --stacktrace
+          if [ -f platform/velocity/build.gradle.kts ]; then
+            ./gradlew :platform:velocity:shadowJar --stacktrace
+          fi
+
+      - name: Push the version branch
+        run: git push -u origin "${{ inputs.version }}"
