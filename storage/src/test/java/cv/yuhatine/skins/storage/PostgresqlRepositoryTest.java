@@ -30,8 +30,8 @@ class PostgresqlRepositoryTest extends SkinRepositoryContractTest {
 
     @BeforeEach
     void start() throws Exception {
-        clean();
-        setUp();
+        setUp();   // creates the schema (idempotent)
+        clean();   // then reset rows left by previous test methods
     }
 
     /** The container is shared across test methods: reset the tables each time. */
