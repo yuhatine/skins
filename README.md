@@ -62,8 +62,8 @@ skin refresh is being verified.
 | Paper 1.21.1, 1.21.3–1.21.5, 1.21.7–1.21.10, 26.1–26.3 | 🔶 Compiled, smoke in `compatibility.yml` | CI matrix |
 | Folia 1.21.11 / 26.3 | 🔶 Implemented, smoke in CI | `compatibility.yml` |
 | Velocity 4.4.1 | ✅ Tested (single proxy) | headless smoke + status command |
-| Velocity + 2 Paper backends + MySQL | 🔶 Test designed, runs in CI | not yet executed |
-| MySQL 8.4 / PostgreSQL 16 | 🔶 Contract tests via Testcontainers | run in CI with Docker |
+| Velocity + 2 Paper backends + MySQL | 📋 Not yet automated | shared-database revision sync is covered by repository tests; full multi-server network test is still to be run |
+| MySQL 8.4 / PostgreSQL 16 | ✅ Tested in CI | repository contract suite via Testcontainers passed on GitHub-hosted runners (2026-12-19) |
 | Real Minecraft client checks (visual skin, Dialog/Anvil UI) | 📋 Manual acceptance checklist | see `docs/testing.md` |
 
 ## Java requirements

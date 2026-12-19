@@ -19,8 +19,9 @@ Three levels plus manual acceptance. No test is reported as passing if it was sk
 
 - `MysqlRepositoryTest` / `PostgresqlRepositoryTest` — the same repository contract
   against real MySQL 8.4 / PostgreSQL 16 containers via Testcontainers
-  (`@Testcontainers(disabledWithoutDocker = true)`). They run in CI where Docker
-  exists and are **skipped** in the development sandbox; not yet executed there.
+  (`@Testcontainers(disabledWithoutDocker = true)`). They are **skipped** in the
+  development sandbox (no Docker) and **passed in GitHub Actions CI on 2026-12-19**
+  (CI runs on `master`, `velo` and the `1.0.0` version branch, JDK 21 and 25).
 - Live API tests are driven by the `test-driver` plugin inside a real Paper server
   (see below), not by unit tests, to keep builds deterministic.
 
@@ -43,8 +44,9 @@ Verified results (development sandbox):
 | Paper 1.21.11 | PASS (16/16 live driver checks, dialogs=true, packetevents=true) |
 | Paper 26.4.1 | PASS (dialogs=true, packetevents=true) |
 | Velocity 4.4.1 | PASS (storage ready, status command healthy) |
-| Folia 1.21.11 / 26.3 | harness ready; runs in CI (`compatibility.yml`) |
-| MySQL / PostgreSQL | contract tests ready; run in CI with Docker |
+| Folia 1.21.11 / 26.3 | harness ready; runs when `compatibility.yml` is dispatched (not yet run) |
+| MySQL 8.4 / PostgreSQL 16 | PASS in GitHub Actions CI (Testcontainers contract suite, 2026-12-19) |
+| GitHub Actions CI (`master`, `velo`, `1.0.0`) | PASS: build+tests on JDK 21 & 25, API-drift guard against paper-api 26.4.1, Velocity module build (JDK 25), smoke 1.21.6 / 1.21.11 / 26.4.1 |
 
 ## CI
 

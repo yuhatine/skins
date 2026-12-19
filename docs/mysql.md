@@ -32,5 +32,5 @@ writes; DDL/migrations are recorded step-by-step (MySQL DDL is not transactional
 
 `MysqlRepositoryTest` runs the same repository contract as SQLite against a real
 MySQL 8.4 container through Testcontainers. It is skipped automatically when Docker
-is unavailable and runs in CI (`./gradlew :storage:test`). Not yet executed in the
-development sandbox — see `plans/testing-plan.md`.
+is unavailable (the 4 GiB development sandbox) and **passed in GitHub Actions CI on
+2026-12-19** (`./gradlew :storage:test`).
