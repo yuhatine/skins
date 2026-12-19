@@ -88,7 +88,12 @@ val compatCompile by tasks.registering(JavaCompile::class) {
     group = "verification"
     description = "Compiles main sources against the newest paper-api to detect API drift."
     source = sourceSets.main.get().allJava
-    classpath = paperModern
+    // One paper-api only: the newest one, plus our own classes (api/common/storage).
+    val ownClasses = sourceSets.main.get().output
+    val projectClasses = configurations.compileClasspath.get().filter { file ->
+        !file.name.startsWith("paper-api-1.21.11") && !file.name.startsWith("paper-api-26")
+    }
+    classpath = paperModern + ownClasses + projectClasses
     options.release.set(21)
     options.encoding = "UTF-8"
     options.compilerArgs.add("-Xlint:-options")
