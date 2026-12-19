@@ -1,5 +1,6 @@
 plugins {
     id("yuhaskin.shadow-conventions")
+    id("yuhaskin.release-conventions")
 }
 
 dependencies {
@@ -96,22 +97,4 @@ val compatCompile by tasks.registering(JavaCompile::class) {
         languageVersion.set(JavaLanguageVersion.of(25))
     })
     destinationDirectory.set(layout.buildDirectory.dir("compat-classes"))
-}
-
-// ---------------------------------------------------------------------------
-// Release preflight: version must agree across gradle.properties, plugin.yml
-// (interpolated from ${version}), CHANGELOG.md and (if present) the Velocity
-// descriptor. Used by .github/workflows/release.yml.
-// ---------------------------------------------------------------------------
-val verifyReleaseMetadata by tasks.registering(cv.yuhatine.build.VerifyReleaseMetadataTask::class) {
-    group = "verification"
-    description = "Checks that the release version is consistent across all metadata."
-    version.set(project.version.toString())
-    gradleProperties.set(rootProject.layout.projectDirectory.file("gradle.properties"))
-    pluginYml.set(layout.projectDirectory.file("src/main/resources/plugin.yml"))
-    changelog.set(rootProject.layout.projectDirectory.file("CHANGELOG.md"))
-    val velo = rootProject.layout.projectDirectory.file("platform/velocity/src/main/resources/velocity-plugin.json")
-    if (velo.asFile.exists()) {
-        velocityDescriptor.set(velo)
-    }
 }
