@@ -1,6 +1,5 @@
 plugins {
     id("yuhaskin.shadow-conventions")
-    id("yuhaskin.release-conventions")
 }
 
 dependencies {
@@ -97,4 +96,43 @@ val compatCompile by tasks.registering(JavaCompile::class) {
         languageVersion.set(JavaLanguageVersion.of(25))
     })
     destinationDirectory.set(layout.buildDirectory.dir("compat-classes"))
+}
+
+// ---------------------------------------------------------------------------
+// Release preflight: version must agree across gradle.properties, plugin.yml
+// (interpolated from ${version}), CHANGELOG.md and (if present) the Velocity
+// descriptor. Used by .github/workflows/release.yml. It is a plain task that
+// opts out of the configuration cache (it only runs during releases).
+// ---------------------------------------------------------------------------
+val verifyReleaseMetadata by tasks.registering {
+    group = "verification"
+    description = "Checks that the release version is consistent across all metadata."
+    notCompatibleWithConfigurationCache("Release preflight only runs in the release workflow")
+    val expectedVersion = project.version.toString()
+    val propsFile = rootProject.layout.projectDirectory.file("gradle.properties").asFile
+    val pluginYmlFile = layout.projectDirectory.file("src/main/resources/plugin.yml").asFile
+    val changelogFile = rootProject.layout.projectDirectory.file("CHANGELOG.md").asFile
+    val velocityDescriptorFile =
+        rootProject.layout.projectDirectory.file("platform/velocity/src/main/resources/velocity-plugin.json").asFile
+    doLast {
+        val propsVersion = propsFile.readLines()
+            .firstOrNull { it.startsWith("version=") }?.substringAfter("=")?.trim()
+            ?: error("gradle.properties has no version=")
+        require(propsVersion == expectedVersion) {
+            "gradle.properties version ($propsVersion) != project version ($expectedVersion)"
+        }
+        val pluginText = pluginYmlFile.readText()
+        require(pluginText.contains("\${version}")) { "plugin.yml must interpolate \${version}" }
+        val changelogText = changelogFile.readText()
+        require(changelogText.contains("[$expectedVersion]")) {
+            "CHANGELOG.md has no section for $expectedVersion"
+        }
+        if (velocityDescriptorFile.exists()) {
+            val veloText = velocityDescriptorFile.readText().replace("\${version}", expectedVersion)
+            require(veloText.contains("\"version\": \"$expectedVersion\"")) {
+                "velocity-plugin.json version does not match $expectedVersion"
+            }
+        }
+        println("Release metadata consistent for $expectedVersion")
+    }
 }
