@@ -38,7 +38,7 @@ Notes:
 |---|---|---|---|
 | `api`, `common`, `storage` | JDK 21 toolchain, `--release 21` | class file 65 | Java 21+ |
 | `platform:paper` | JDK 21 toolchain, `compileOnly paper-api 1.21.11-R0.1-SNAPSHOT`, `--release 21` | class file 65 | Java 21 (Paper 1.21.x) and Java 25 (Paper 26.x) |
-| `platform:velocity` | JDK 21 toolchain, `compileOnly velocity-api 4.4.1`, `--release 21` (Velocity 4 requires Java 25 to run, which accepts class file 65) | class file 65 | Java 25 (Velocity 4.4.x) |
+| `platform:velocity` | JDK 25 toolchain, `compileOnly velocity-api 4.4.1`, target Java 25 (velocity-api declares JVM 25) | class file 69 | Java 25 (Velocity 4.4.x) |
 | `compat-compile` check | JDK 25 toolchain, against `paper-api 26.4.1.build.75-alpha` / `velocity-api 4.4.1`, `--release 21` | not shipped | catches API drift before runtime |
 
 Why not compile against 26.4.1 for everything: verified that `paper-api 26.4.1`

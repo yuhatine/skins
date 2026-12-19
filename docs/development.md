@@ -57,8 +57,8 @@ dependency repositories) and about 1 GB free heap during the smoke tests.
 
 ## Conventions
 
-- Java 21 bytecode everywhere; the Velocity module compiles with JDK 25 and
-  `--release 21`.
+- Java 21 bytecode for the Paper/shared modules (must run on Paper 1.21.x / Java 21);
+  the Velocity module compiles and targets Java 25 because Velocity 4.x runs on Java 25.
 - No Lombok, no reflection for normal operation (reflection is confined to
   `DialogSupport` probes and version gating).
 - Platform API first; PacketEvents only for refresh verification/correction.
