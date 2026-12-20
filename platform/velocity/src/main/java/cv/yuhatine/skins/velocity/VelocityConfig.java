@@ -86,6 +86,8 @@ public final class VelocityConfig {
                 config.getLong("database.pool.connection-timeout-ms", 3_000L),
                 config.getLong("database.pool.idle-timeout-ms", 600_000L),
                 config.getLong("database.pool.max-lifetime-ms", 1_800_000L),
+                config.getInt("database.executor.worker-threads", 0),
+                config.getInt("database.executor.queue-capacity", 256),
                 config.getBoolean("database.migration.auto", true),
                 config.getString("database.table-prefix", "ys_"));
     }

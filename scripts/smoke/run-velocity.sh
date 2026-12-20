@@ -54,6 +54,11 @@ database:
     minimum-idle: 1
 EOF
 
+# Velocity 4.4.x requires Java 25; CI exports JAVA_HOME_25_X64.
+JAVA_CMD="${JAVA_BIN:-java}"
+if [ -n "${JAVA_HOME_25_X64:-}" ]; then JAVA_CMD="$JAVA_HOME_25_X64/bin/java"; fi
+echo "[smoke] using java: $JAVA_CMD ($("$JAVA_CMD" -version 2>&1 | head -1))"
+
 echo "[smoke] starting Velocity $MC_VERSION (headless)..."
 cd "$RUNTIME"
 set +e
@@ -63,7 +68,7 @@ set +e
   echo "yuhaskins status"
   sleep 5
   echo "end"
-} | timeout 240 java -Xms128M -Xmx256M -jar velocity.jar > console.log 2>&1
+} | timeout 240 "$JAVA_CMD" -Xms128M -Xmx256M -jar velocity.jar > console.log 2>&1
 EXIT=$?
 set -e
 
