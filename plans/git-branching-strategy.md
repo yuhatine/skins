@@ -69,7 +69,9 @@ Properties of a version branch:
   `YuhaSkins-Velocity-<ver>.jar`. No Velocity class ever enters the Paper jar or
   vice versa (enforced by a Gradle verification task and an artifact-content test).
 - Historical version branches are never modified after the tag is published and
-  never deleted.
+  never deleted. The newest version branch may share the Paper implementation with
+  `master` at release time, but shared fixes made *after* a release flow `master` →
+  `velo` only — they are never backported into an already released version branch.
 
 ### Tags and GitHub Releases
 

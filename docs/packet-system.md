@@ -51,6 +51,13 @@ with `integrations.packetevents.enabled: false`.
 Rule of thumb: on servers with an older Adventure than PE 2.15.1 targets, run with
 `general.skin-refresh.mode: api` (or leave `auto`: the fallback is automatic).
 
+## Folia correctness
+
+The corrective refresh schedules every viewer's `hidePlayer`/`showPlayer` share on
+that viewer's **entity scheduler** (never cross-region direct access), and
+`yuhaskins:sync` packet sends hop to the target player's entity scheduler instead of
+running on async completion threads.
+
 ## What YuhaSkins does NOT do
 
 - No packet interception for chat, tab list or spawn packets.
