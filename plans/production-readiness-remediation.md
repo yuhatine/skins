@@ -274,3 +274,23 @@ line references). Findings that did not reproduce are listed as such.
 - No public API signature changes; `SkinApi` untouched.
 - Release workflow changes are validated by the local mock-repo test harness before
   any real release is cut; no existing release/tag/branch is modified.
+
+## Completion status (2026-12-20)
+
+All groups implemented on `master` (R1–R10, docs) and synced to `velo` (shared code
+plus the Velocity-specific executor config and Java-25 smoke selection). The
+released `1.0.0` branch and tag `v1.0.0` were not touched.
+
+Verification recorded:
+- `./gradlew clean build`: 110 tests, 0 failures (MySQL/PostgreSQL contract suites run
+  in CI via Testcontainers).
+- Paper smoke 1.21.6 / 1.21.11 / 26.4.1: PASS locally (1.21.11 also 16/16 live driver).
+- Velocity runtime smoke: PASS locally and in CI (`velocity-smoke` job).
+- Release validation harness: 12/12 scenarios.
+- CI green: master run 50587019763, velo run 50587022307 (2026-12-20).
+
+Still open (documented, not claimed):
+- Folia runtime smoke (harness ready, requires `compatibility.yml` dispatch with
+  `include_folia: true`).
+- Multi-backend player-switching network test.
+- Real-client visual/UX acceptance checklist.
