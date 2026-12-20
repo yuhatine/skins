@@ -180,6 +180,8 @@ public final class ConfigManager {
                 database.getLong("database.pool.connection-timeout-ms", 5_000L),
                 database.getLong("database.pool.idle-timeout-ms", 600_000L),
                 database.getLong("database.pool.max-lifetime-ms", 1_800_000L),
+                database.getInt("database.executor.worker-threads", 0),
+                database.getInt("database.executor.queue-capacity", 256),
                 database.getBoolean("database.migration.auto", true),
                 prefix);
     }

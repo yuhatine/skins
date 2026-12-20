@@ -24,7 +24,9 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
@@ -52,14 +54,34 @@ public final class JdbcSkinRepository implements SkinRepository {
     private volatile int schemaVersion = -1;
 
     public JdbcSkinRepository(DatabaseSettings settings, Consumer<String> logger) {
+        this(settings, logger, null);
+    }
+
+    /** Test constructor with an injected executor (still drained by {@link #close()}). */
+    JdbcSkinRepository(DatabaseSettings settings, Consumer<String> logger, ExecutorService injectedExecutor) {
         this.settings = settings;
         this.dialect = SqlDialect.of(settings.type(), settings.tablePrefix());
         this.logger = logger == null ? message -> { } : logger;
-        this.executor = Executors.newFixedThreadPool(Math.max(2, settings.maximumPoolSize() / 2), task -> {
-            Thread thread = new Thread(task, "YuhaSkins-Storage");
-            thread.setDaemon(true);
-            return thread;
-        });
+        int workers = settings.workerThreads() > 0
+                ? settings.workerThreads()
+                : Math.max(2, settings.maximumPoolSize() / 2);
+        // Bounded queue + abort policy: saturation and shutdown *reject* work, and the
+        // rejection is surfaced to the caller as an exceptionally-completed future.
+        // A caller-runs fallback is explicitly forbidden (it would execute JDBC on the
+        // calling server thread).
+        if (injectedExecutor != null) {
+            this.executor = injectedExecutor;
+        } else {
+            this.executor = new ThreadPoolExecutor(
+                    workers, workers, 60L, TimeUnit.SECONDS,
+                    new LinkedBlockingQueue<>(Math.max(1, settings.queueCapacity())),
+                    task -> {
+                        Thread thread = new Thread(task, "YuhaSkins-Storage");
+                        thread.setDaemon(true);
+                        return thread;
+                    },
+                    new ThreadPoolExecutor.AbortPolicy());
+        }
     }
 
     @Override
@@ -81,37 +103,7 @@ public final class JdbcSkinRepository implements SkinRepository {
     }
 
     private void migrate() throws SQLException {
-        try (Connection connection = dataSource.getConnection()) {
-            if (settings.type() == DatabaseType.SQLITE) {
-                try (Statement statement = connection.createStatement()) {
-                    statement.execute("PRAGMA journal_mode = WAL");
-                    statement.execute("PRAGMA busy_timeout = 5000");
-                }
-            }
-            for (String statement : dialect.createTableStatements()) {
-                try (Statement statementHandle = connection.createStatement()) {
-                    statementHandle.execute(statement);
-                }
-            }
-            Integer current = maxSchemaVersion(connection);
-            if (current == null || current < SCHEMA_VERSION) {
-                try (PreparedStatement insert = connection.prepareStatement(dialect.insertSchemaVersion())) {
-                    insert.setInt(1, SCHEMA_VERSION);
-                    insert.setString(2, "initial schema");
-                    insert.setLong(3, System.currentTimeMillis());
-                    insert.executeUpdate();
-                }
-                logger.accept("Storage: migrated to schema version " + SCHEMA_VERSION);
-            }
-            this.schemaVersion = current == null ? SCHEMA_VERSION : Math.max(current, SCHEMA_VERSION);
-        }
-    }
-
-    private Integer maxSchemaVersion(Connection connection) throws SQLException {
-        try (Statement statement = connection.createStatement();
-             ResultSet result = statement.executeQuery(dialect.selectSchemaVersion())) {
-            return result.next() ? (Integer) result.getObject(1) : null;
-        }
+        this.schemaVersion = new MigrationRunner(settings, dialect, logger).run(dataSource.getConnection());
     }
 
     // ---------------------------------------------------------------- selects
@@ -337,10 +329,22 @@ public final class JdbcSkinRepository implements SkinRepository {
     public void close() {
         available = false;
         executor.shutdown();
+        boolean drained;
         try {
-            executor.awaitTermination(SHUTDOWN_DRAIN_SECONDS, TimeUnit.SECONDS);
+            drained = executor.awaitTermination(SHUTDOWN_DRAIN_SECONDS, TimeUnit.SECONDS);
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
+            drained = false;
+        }
+        if (!drained) {
+            // Tasks that never started are rejected (their futures complete
+            // exceptionally below); tasks already running a transaction are allowed
+            // to finish and are never cancelled mid-statement.
+            for (Runnable queued : executor.shutdownNow()) {
+                if (queued instanceof SqlTask task) {
+                    task.future.completeExceptionally(busy());
+                }
+            }
         }
         if (dataSource != null) {
             try {
@@ -349,6 +353,11 @@ public final class JdbcSkinRepository implements SkinRepository {
                 // already closed
             }
         }
+    }
+
+    private static SkinApiException busy() {
+        return new SkinApiException(SkinApiException.Reason.STORAGE_UNAVAILABLE,
+                "Storage is shutting down or saturated; the operation was rejected");
     }
 
     public boolean isAvailable() {
@@ -366,53 +375,72 @@ public final class JdbcSkinRepository implements SkinRepository {
         T run(Connection connection) throws Exception;
     }
 
-    private <T> CompletableFuture<T> query(String label, SqlWork<T> work) {
-        CompletableFuture<T> future = new CompletableFuture<>();
-        executor.execute(() -> {
-            if (!available || dataSource == null) {
-                future.completeExceptionally(new SkinApiException(
-                        SkinApiException.Reason.STORAGE_UNAVAILABLE, "Storage unavailable (" + label + ")"));
-                return;
-            }
-            try (Connection connection = dataSource.getConnection()) {
-                future.complete(work.run(connection));
-            } catch (Throwable error) {
-                future.completeExceptionally(error instanceof SkinApiException api
-                        ? api : new SkinApiException(SkinApiException.Reason.STORAGE_UNAVAILABLE,
-                        label + " failed: " + error.getMessage(), error));
-            }
-        });
-        return future;
+    /**
+     * Marker wrapper so {@link #close()} can identify still-queued work and complete
+     * its future exceptionally instead of dropping it silently.
+     */
+    private static final class SqlTask implements Runnable {
+        private final CompletableFuture<?> future;
+        private final Runnable delegate;
+
+        SqlTask(CompletableFuture<?> future, Runnable delegate) {
+            this.future = future;
+            this.delegate = delegate;
+        }
+
+        @Override
+        public void run() {
+            delegate.run();
+        }
     }
 
-    private <T> CompletableFuture<T> transaction(String label, SqlWork<T> work) {
+    private <T> CompletableFuture<T> submit(String label, SqlWork<T> work, boolean transactional) {
         CompletableFuture<T> future = new CompletableFuture<>();
-        executor.execute(() -> {
+        Runnable body = () -> {
             if (!available || dataSource == null) {
                 future.completeExceptionally(new SkinApiException(
                         SkinApiException.Reason.STORAGE_UNAVAILABLE, "Storage unavailable (" + label + ")"));
                 return;
             }
             try (Connection connection = dataSource.getConnection()) {
-                boolean autoCommit = connection.getAutoCommit();
-                connection.setAutoCommit(false);
-                try {
-                    T value = work.run(connection);
-                    connection.commit();
-                    future.complete(value);
-                } catch (Throwable error) {
-                    connection.rollback();
-                    throw error;
-                } finally {
-                    connection.setAutoCommit(autoCommit);
+                if (transactional) {
+                    boolean autoCommit = connection.getAutoCommit();
+                    connection.setAutoCommit(false);
+                    try {
+                        T value = work.run(connection);
+                        connection.commit();
+                        future.complete(value);
+                    } catch (Throwable error) {
+                        connection.rollback();
+                        throw error;
+                    } finally {
+                        connection.setAutoCommit(autoCommit);
+                    }
+                } else {
+                    future.complete(work.run(connection));
                 }
             } catch (Throwable error) {
                 future.completeExceptionally(error instanceof SkinApiException api
                         ? api : new SkinApiException(SkinApiException.Reason.STORAGE_UNAVAILABLE,
                         label + " failed: " + error.getMessage(), error));
             }
-        });
+        };
+        try {
+            executor.execute(new SqlTask(future, body));
+        } catch (RejectedExecutionException rejected) {
+            // Queue saturated or repository closed: fail fast, never run JDBC on the
+            // calling thread, never drop the future silently.
+            future.completeExceptionally(busy());
+        }
         return future;
+    }
+
+    private <T> CompletableFuture<T> query(String label, SqlWork<T> work) {
+        return submit(label, work, false);
+    }
+
+    private <T> CompletableFuture<T> transaction(String label, SqlWork<T> work) {
+        return submit(label, work, true);
     }
 
     private long upsertTexture(Connection connection, SkinTexture texture) throws SQLException {

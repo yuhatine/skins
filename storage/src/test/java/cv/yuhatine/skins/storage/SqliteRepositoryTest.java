@@ -19,7 +19,7 @@ class SqliteRepositoryTest extends SkinRepositoryContractTest {
     protected JdbcSkinRepository newRepository() {
         DatabaseSettings settings = new DatabaseSettings(DatabaseType.SQLITE,
                 tempDir.resolve("yuhaskins.db").toString(), null, 0, null, null, null, null, null,
-                4, 1, 5_000L, 600_000L, 1_800_000L, true, "ys_");
+                4, 1, 5_000L, 600_000L, 1_800_000L, 0, 256, true, "ys_");
         return new JdbcSkinRepository(settings, message -> System.out.println("[storage] " + message));
     }
 
@@ -37,7 +37,7 @@ class SqliteRepositoryTest extends SkinRepositoryContractTest {
     void missingFilePathIsReportedAsUnavailableInsteadOfCrashing() throws Exception {
         DatabaseSettings broken = new DatabaseSettings(DatabaseType.SQLITE,
                 "/nonexistent-dir/forbidden/yuhaskins.db", null, 0, null, null, null, null, null,
-                2, 1, 2_000L, 600_000L, 1_800_000L, true, "ys_");
+                2, 1, 2_000L, 600_000L, 1_800_000L, 0, 256, true, "ys_");
         JdbcSkinRepository repo = new JdbcSkinRepository(broken, message -> { });
         try {
             repo.init().get(20, TimeUnit.SECONDS);
@@ -75,7 +75,7 @@ class SqliteRepositoryTest extends SkinRepositoryContractTest {
     void customTablePrefixIsHonoured() throws Exception {
         DatabaseSettings settings = new DatabaseSettings(DatabaseType.SQLITE,
                 tempDir.resolve("prefixed.db").toString(), null, 0, null, null, null, null, null,
-                2, 1, 5_000L, 600_000L, 1_800_000L, true, "custom_");
+                2, 1, 5_000L, 600_000L, 1_800_000L, 0, 256, true, "custom_");
         JdbcSkinRepository repo = new JdbcSkinRepository(settings, message -> { });
         try {
             repo.init().get(20, TimeUnit.SECONDS);
