@@ -59,7 +59,7 @@ jobs:
             STATUS="$(curl -sf -o /dev/null -w '%{http_code}' \
               "https://fill.papermc.io/v3/projects/paper/versions/$V")" || STATUS="000"
             [ "$STATUS" = "200" ] || { echo "::error::unknown Paper version '$V' (Fill API returned $STATUS)"; exit 1; }
-            if [ "$FIRST" = 1 ]; then JSON="\"$V\""; FIRST=0; else JSON="$JSON,\"$V\""; fi
+            if [ "$FIRST" = 1 ]; then JSON="[\"$V\""; FIRST=0; else JSON="$JSON,\"$V\""; fi
             TESTED="$TESTED $V"
           done
           JSON="$JSON]"
