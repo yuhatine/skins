@@ -27,18 +27,20 @@ exist.
 
 ## Tested combinations
 
-Executed with `scripts/smoke/run-server.sh <fork> <version>` on 2026-12-20
+Executed with `scripts/smoke/run-server.sh <fork> <version>` on 2026-12-20:
+locally and in GitHub Actions run
+[50600983839](https://github.com/yuhatine/skins/actions/runs/50600983839)
 (headless real servers, 16/16 live API driver checks per run):
 
 | Server | Minecraft | Java | Channel | Result |
 |---|---|---|---|---|
-| Paper | 1.21.6 | 21 | release | Startup + API tested (PASS) |
-| Paper | 1.21.11 | 21 | release | Startup + API tested (PASS) |
-| Paper | 26.4.1 | 25 | release | Startup + API tested (PASS) |
-| Purpur | 1.21.11 | 21 | build 2568 (success) | Startup + API tested (PASS) |
-| Purpur | 26.4.1 | 25 | build 2668 (**experimental**, upstream-flagged) | Startup + API tested (PASS) |
-| Leaf | 1.21.11 | 21 | build 186 (**stable**) | Startup + API tested (PASS) |
-| Leaf | 26.3 | 25 | build 40 (**experimental**, upstream-flagged) | Startup + API tested (PASS) |
+| Paper | 1.21.6 | 21 | release | Startup + API tested (PASS — local + CI smoke matrix) |
+| Paper | 1.21.11 | 21 | release | Startup + API tested (PASS — local + CI) |
+| Paper | 26.4.1 | 25 | release | Startup + API tested (PASS — local + CI smoke matrix) |
+| Purpur | 1.21.11 | 21 | build 2568 (success) | Startup + API tested (PASS — local + CI 50600983839) |
+| Purpur | 26.4.1 | 25 | build 2668 (**experimental**, upstream-flagged) | Startup + API tested (PASS — local + CI 50600983839) |
+| Leaf | 1.21.11 | 21 | build 186 (**stable**) | Startup + API tested (PASS — local + CI 50600983839) |
+| Leaf | 26.3 | 25 | build 40 (**experimental**, upstream-flagged) | Startup + API tested (PASS — local + CI 50600983839) |
 | Folia | 1.21.11 / 26.3 | 21 / 25 | — | harness ready, **not yet executed** |
 | Velocity | 4.4.1 | 25 | release | Startup + API tested (PASS) |
 

@@ -147,3 +147,22 @@ and emits per-fork matrices of `{version, java, channel, available}`:
 2. `compatibility.yml` fork matrix + availability pre-check.
 3. Documentation.
 4. Full verification (`clean build`, all suites, CI green).
+
+## Completion status (2026-12-20)
+
+Implemented and executed:
+
+- Unified harness `scripts/smoke/run-server.sh` (paper/folia/purpur/leaf) with
+  per-fork official downloads, integrity checks, and a Leaf loader bootstrap pass.
+  Wrappers kept: `run-paper.sh`, `run-folia.sh`, `run-purpur.sh`, `run-leaf.sh`.
+- Local runs (all PASS, 16/16 driver checks each): Purpur 1.21.11, Purpur 26.4.1,
+  Leaf 1.21.11, Leaf 26.3; Paper 1.21.11 re-verified after the refactor.
+- GitHub Actions `compatibility.yml`: validated fork matrices with availability
+  probing (unsupported → visible skip, API outage → infrastructure warning, genuine
+  failures → job failure). Run
+  [50600983839](https://github.com/yuhatine/skins/actions/runs/50600983839) green:
+  Paper 1.21.11, Purpur 1.21.11/26.4.1, Leaf 1.21.11/26.3.
+- Docs: `docs/platform-compatibility.md`, README link, testing/compatibility updates.
+
+Not automated (documented limitations): player join/quit/render; performance
+benchmarks; Folia smoke (harness ready, dispatch with `include_folia`).

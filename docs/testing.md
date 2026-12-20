@@ -56,8 +56,8 @@ Verified results (development sandbox):
 | Folia 1.21.11 / 26.3 | harness ready; runs when `compatibility.yml` is dispatched (not yet run) |
 | MySQL 8.4 / PostgreSQL 16 | PASS in GitHub Actions CI (Testcontainers contract suite, 2026-12-19) |
 | GitHub Actions CI (`master`, `velo`, `1.0.0`) | PASS: build+tests on JDK 21 & 25, API-drift guard against paper-api 26.4.1, Velocity module build (JDK 25), smoke 1.21.6 / 1.21.11 / 26.4.1 |
-| Purpur 1.21.11 / 26.4.1 | PASS (local headless smoke, 16/16 driver checks; 26.4.1 upstream-flagged experimental) |
-| Leaf 1.21.11 / 26.3 | PASS (local headless smoke, 16/16 driver checks; 1.21.11 stable, 26.3 upstream-flagged experimental) |
+| Purpur 1.21.11 / 26.4.1 | PASS (local + GitHub Actions 50600983839; 16/16 driver checks; 26.4.1 upstream-flagged experimental) |
+| Leaf 1.21.11 / 26.3 | PASS (local + GitHub Actions 50600983839; 16/16 driver checks; 1.21.11 stable, 26.3 upstream-flagged experimental) |
 
 ## CI
 
