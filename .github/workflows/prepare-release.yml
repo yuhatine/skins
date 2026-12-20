@@ -3,11 +3,17 @@ name: Prepare release
 # Creates a production version branch from the release-ready commit (optionally
 # merging the Velocity branch) and pushes it. The tag is pushed by release.yml after
 # all checks pass, so a tag can never exist without a green release build.
+#
+# Validations performed here (manual dispatch cannot bypass them):
+#   - version syntax: semantic, patch component below 10
+#   - the version branch must not already exist (branches are never reused)
+#   - a tag v<version> pointing at a different commit is refused
+#   - the merged tree must build both platform artifacts before the branch is pushed
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version, e.g. 1.0.0 (must exist in gradle.properties and CHANGELOG.md)'
+        description: 'Version, e.g. 1.0.1 (must exist in gradle.properties and CHANGELOG.md)'
         required: true
       source-branch:
         description: 'Source branch (master for Paper-only releases)'
@@ -25,24 +31,40 @@ jobs:
   prepare:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      # Pinned to actions/checkout v5.0.0
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
         with:
           fetch-depth: 0
-      - uses: actions/setup-java@v5
+      # Pinned to actions/setup-java v5.0.0
+      - uses: actions/setup-java@dded0888837ed1f317902acf8a20df0ad188d165
         with:
           distribution: temurin
           java-version: 21
-      - uses: gradle/actions/setup-gradle@v4
+      # Pinned to gradle/actions setup-gradle v4.3.1
+      - uses: gradle/actions/setup-gradle@06832c7b30a0129d7fb559bcc6e43d26f6374244
 
-      - name: Verify version exists in metadata
+      - name: Validate version syntax and metadata
         run: |
+          set -euo pipefail
           V="${{ inputs.version }}"
+          echo "$V" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "::error::version '$V' is not semantic (major.minor.patch)"; exit 1; }
+          PATCH="$(echo "$V" | cut -d. -f3)"
+          [ "$PATCH" -lt 10 ] || { echo "::error::patch version must stay below 10 (use a minor bump)"; exit 1; }
           grep -q "^version=$V$" gradle.properties || { echo "::error::gradle.properties has no version=$V"; exit 1; }
           grep -q "## \[$V\]" CHANGELOG.md || { echo "::error::CHANGELOG.md has no section for $V"; exit 1; }
 
+      - name: Refuse an existing tag that points anywhere else
+        run: |
+          set -euo pipefail
+          V="${{ inputs.version }}"
+          if git ls-remote --tags origin "refs/tags/v$V" | grep -q "refs/tags/v$V"; then
+            git fetch -q origin "refs/tags/v$V:refs/tags/v$V" || true
+            TAGGED="$(git rev-parse -q --verify "refs/tags/v$V^{commit}")" || { echo "::error::tag v$V exists but could not be resolved"; exit 1; }
+            SOURCE_SHA="$(git rev-parse "origin/${{ inputs.source-branch }}")"
+            [ "$TAGGED" = "$SOURCE_SHA" ] || { echo "::error::tag v$V already points at $TAGGED, not at ${{ inputs.source-branch }} ($SOURCE_SHA) — refusing"; exit 1; }
+          fi
+
       - name: Create or fast-forward the version branch
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           V="${{ inputs.version }}"
@@ -60,9 +82,9 @@ jobs:
           fi
           ./gradlew build --stacktrace
           ./gradlew :platform:paper:shadowJar --stacktrace
-          if [ -f platform/velocity/build.gradle.kts ]; then
-            ./gradlew :platform:velocity:shadowJar --stacktrace
-          fi
+          ./gradlew :platform:velocity:shadowJar --stacktrace
+          test -f "platform/paper/build/libs/YuhaSkins-Paper-$V.jar" || { echo "::error::Paper artifact was not produced"; exit 1; }
+          test -f "platform/velocity/build/libs/YuhaSkins-Velocity-$V.jar" || { echo "::error::Velocity artifact was not produced"; exit 1; }
 
       - name: Push the version branch
         run: git push -u origin "${{ inputs.version }}"

@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       versions:
-        description: 'Paper versions to test (space separated)'
+        description: 'Paper versions to test, space separated (validated before use; empty = default matrix)'
         required: false
-        default: '1.21.1 1.21.6 1.21.11 26.1.2 26.4.1'
+        default: ''
       include_folia:
         description: 'Also test Folia (1.21.11 and 26.3)'
         type: boolean
@@ -18,31 +18,86 @@ permissions:
   contents: read
 
 jobs:
+  # The `versions` input drives the matrix (R7): tokens are syntax-validated and
+  # checked against the PaperMC Fill API before any job runs. Scheduled runs use the
+  # default matrix below.
+  validate-and-plan:
+    name: Validate requested versions
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      requested: ${{ steps.plan.outputs.requested }}
+      folia: ${{ steps.plan.outputs.folia }}
+    steps:
+      # Pinned to actions/checkout v5.0.0
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+      - id: plan
+        run: |
+          set -euo pipefail
+          DEFAULT='1.21.1 1.21.6 1.21.11 26.1.2 26.4.1'
+          RAW="${{ inputs.versions }}"
+          [ -n "$RAW" ] || RAW="$DEFAULT"
+          # Script-injection guard: only versions and separators are allowed.
+          echo "$RAW" | grep -qE '^[0-9A-Za-z .\-]*$' \
+            || { echo "::error::invalid characters in the versions input"; exit 1; }
+          echo "requested=$RAW" >> "$GITHUB_OUTPUT"
+          echo "folia=${{ inputs.include_folia && 'true' || 'false' }}" >> "$GITHUB_OUTPUT"
+
+          JSON="["; FIRST=1; TESTED=""
+          for V in $RAW; do
+            echo "$V" | grep -qE '^[0-9]+(\.[0-9]+){1,2}(-rc[0-9]+)?$' \
+              || { echo "::error::invalid Paper version token '$V'"; exit 1; }
+            STATUS="$(curl -sf -o /dev/null -w '%{http_code}' \
+              "https://fill.papermc.io/v3/projects/paper/versions/$V")" \
+              || STATUS="000"
+            [ "$STATUS" = "200" ] || { echo "::error::unknown Paper version '$V' (Fill API returned $STATUS)"; exit 1; }
+            if [ "$FIRST" = 1 ]; then JSON="\"$V\""; FIRST=0; else JSON="$JSON,\"$V\""; fi
+            TESTED="$TESTED $V"
+          done
+          JSON="$JSON]"
+          echo "matrix=$JSON" >> "$GITHUB_OUTPUT"
+          echo "tested=$TESTED" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Compatibility plan"
+            echo "- Requested Paper versions: \`$RAW\`"
+            echo "- Validated against fill.papermc.io: ✓"
+            echo "- Folia: ${{ inputs.include_folia && 'included (1.21.11, 26.3)' || 'skipped — enable include_folia on manual dispatch' }}"
+            echo "- Java runtime per version: selected by scripts/smoke/run-paper.sh (21 for 1.21.x, 25 for 26.x)"
+          } >> "$GITHUB_STEP_SUMMARY"
+
   paper:
     name: Paper ${{ matrix.version }}
+    needs: validate-and-plan
+    if: needs.validate-and-plan.outputs.matrix != ''
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        version: [1.21.1, 1.21.6, 1.21.11, 26.1.2, 26.4.1]
+        version: ${{ fromJSON(needs.validate-and-plan.outputs.matrix) }}
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-java@v5
+      # Pinned to actions/checkout v5.0.0
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+      # Paper 1.21.x needs Java 21; Paper 26.x needs Java 25 — both are installed and
+      # scripts/smoke/run-paper.sh picks the right one per version.
+      # Pinned to actions/setup-java v5.0.0
+      - uses: actions/setup-java@dded0888837ed1f317902acf8a20df0ad188d165
         with:
           distribution: temurin
           java-version: 25
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@dded0888837ed1f317902acf8a20df0ad188d165
         with:
           distribution: temurin
           java-version: 21
-      - uses: gradle/actions/setup-gradle@v4
+      # Pinned to gradle/actions setup-gradle v4.3.1
+      - uses: gradle/actions/setup-gradle@06832c7b30a0129d7fb559bcc6e43d26f6374244
       - name: Build
         run: ./gradlew build :platform:paper:shadowJar :test-driver:jar --stacktrace
       - name: Run headless smoke test
         run: bash scripts/smoke/run-paper.sh "${{ matrix.version }}"
       - name: Upload logs
         if: failure()
-        uses: actions/upload-artifact@v4
+        # Pinned to actions/upload-artifact v4.6.2
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: compat-paper-${{ matrix.version }}-logs
           path: |
@@ -52,30 +107,33 @@ jobs:
 
   folia:
     name: Folia ${{ matrix.version }}
+    needs: validate-and-plan
     if: github.event_name == 'workflow_dispatch' && inputs.include_folia
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        version: [1.21.11, 26.3]
+        version: ['1.21.11', '26.3']
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-java@v5
+      # Pinned to actions/checkout v5.0.0
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+      - uses: actions/setup-java@dded0888837ed1f317902acf8a20df0ad188d165
         with:
           distribution: temurin
           java-version: 25
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@dded0888837ed1f317902acf8a20df0ad188d165
         with:
           distribution: temurin
           java-version: 21
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@06832c7b30a0129d7fb559bcc6e43d26f6374244
       - name: Build
         run: ./gradlew build :platform:paper:shadowJar :test-driver:jar --stacktrace
       - name: Run Folia headless smoke test
         run: bash scripts/smoke/run-folia.sh "${{ matrix.version }}"
       - name: Upload logs
         if: failure()
-        uses: actions/upload-artifact@v4
+        # Pinned to actions/upload-artifact v4.6.2
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: compat-folia-${{ matrix.version }}-logs
           path: |
@@ -86,7 +144,16 @@ jobs:
   summary:
     name: Verification summary
     runs-on: ubuntu-latest
-    needs: [paper]
+    needs: [validate-and-plan, paper]
+    if: always()
     steps:
-      - name: Record matrix result
-        run: echo "Automated smoke matrix ran on GitHub-hosted runners; see job results." >> "$GITHUB_STEP_SUMMARY"
+      # Pinned to actions/checkout v5.0.0
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+      - name: Record what was tested and what was skipped
+        run: |
+          {
+            echo "### Compatibility result"
+            echo "- Requested: \`${{ needs.validate-and-plan.outputs.requested }}\`"
+            echo "- Tested (Paper): see the matrix jobs above"
+            echo "- Folia: ${{ github.event_name == 'workflow_dispatch' && inputs.include_folia && 'included in this run' || 'skipped (only runs on manual dispatch with include_folia)' }}"
+          } >> "$GITHUB_STEP_SUMMARY"
