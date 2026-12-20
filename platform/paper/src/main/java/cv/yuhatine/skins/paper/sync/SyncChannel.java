@@ -74,7 +74,13 @@ public final class SyncChannel implements PluginMessageListener {
         } catch (IOException error) {
             return;
         }
-        player.sendPluginMessage(plugin, CHANNEL, payload);
+        // Folia safety: packet sends must happen on the player's entity scheduler,
+        // never from an async completion thread.
+        scheduler.entity(player, () -> {
+            if (player.isOnline()) {
+                player.sendPluginMessage(plugin, CHANNEL, payload);
+            }
+        });
     }
 
     /** Handles a relayed revision message from the proxy (Velocity module). */

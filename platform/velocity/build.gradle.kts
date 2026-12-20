@@ -57,6 +57,8 @@ tasks.shadowJar {
         exclude(dependency("net.kyori:adventure-key:.*"))
         exclude(dependency("net.kyori:adventure-text-.*"))
         exclude(dependency("com.google.code.gson:.*"))
+        // checker-qual is annotation-only and never required at runtime.
+        exclude(dependency("org.checkerframework:.*"))
         exclude(dependency("com.velocitypowered:velocity-api:.*"))
     }
 }
