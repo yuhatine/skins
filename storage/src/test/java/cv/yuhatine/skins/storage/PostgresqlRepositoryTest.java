@@ -24,7 +24,7 @@ class PostgresqlRepositoryTest extends SkinRepositoryContractTest {
         DatabaseSettings settings = new DatabaseSettings(DatabaseType.POSTGRESQL, null,
                 POSTGRES.getHost(), POSTGRES.getMappedPort(5432), POSTGRES.getDatabaseName(), "public",
                 POSTGRES.getUsername(), POSTGRES.getPassword(), null,
-                4, 1, 10_000L, 600_000L, 1_800_000L, true, "ys_");
+                4, 1, 10_000L, 600_000L, 1_800_000L, 0, 256, true, "ys_");
         return new JdbcSkinRepository(settings, message -> System.out.println("[postgres] " + message));
     }
 

@@ -37,5 +37,12 @@ database:
     idle-timeout-ms: 600000
     max-lifetime-ms: 1800000
 
+  executor:
+    # Storage worker threads: 0 = derived from maximum-pool-size (max(2, size/2)).
+    worker-threads: 0
+    # Bounded task queue; when full, operations fail fast with a clear
+    # "storage busy" error instead of blocking or growing without bound.
+    queue-capacity: 256
+
   migration:
     auto: true

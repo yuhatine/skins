@@ -11,6 +11,7 @@ messages:
     invalid-username: "<red>Username Minecraft tidak valid.</red> <dark_gray>({error})</dark_gray>"
     invalid-url: "<red>URL skin tidak valid.</red> <dark_gray>({error})</dark_gray>"
     url-not-allowed: "<red>URL tersebut tidak diizinkan.</red> <dark_gray>({error})</dark_gray>"
+    dns-failure: "<red>Alamat tidak bisa diselesaikan saat ini — coba lagi nanti.</red>"
     skin-not-found: "<red>Skin tidak ditemukan.</red> <dark_gray>({error})</dark_gray>"
     rate-limited: "<red>Terlalu banyak permintaan — coba lagi dalam {seconds} detik.</red>"
     invalid-image: "<red>Gambar tersebut bukan skin yang valid.</red> <dark_gray>({error})</dark_gray>"

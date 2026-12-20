@@ -26,7 +26,7 @@ class MysqlRepositoryTest extends SkinRepositoryContractTest {
                 MYSQL.getHost(), MYSQL.getMappedPort(3306), MYSQL.getDatabaseName(), null,
                 MYSQL.getUsername(), MYSQL.getPassword(),
                 "useSSL=false&allowPublicKeyRetrieval=true&characterEncoding=utf8&serverTimezone=UTC",
-                4, 1, 10_000L, 600_000L, 1_800_000L, true, "ys_");
+                4, 1, 10_000L, 600_000L, 1_800_000L, 0, 256, true, "ys_");
         return new JdbcSkinRepository(settings, message -> System.out.println("[mysql] " + message));
     }
 

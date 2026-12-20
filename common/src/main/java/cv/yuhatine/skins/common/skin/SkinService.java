@@ -51,7 +51,13 @@ public final class SkinService implements SkinApi {
     private final SkinChangeListener changeListener;
     private final Set<String> extraTextureHosts;
 
-    private final Map<UUID, CompletableFuture<SkinApplyResult>> inFlight = new ConcurrentHashMap<>();
+    /**
+     * Atomic per-player request reservations. A slot is claimed before any work runs
+     * and released (keyed removal) exactly by its owning operation, so an old
+     * completion can never remove a newer reservation. Slots are
+     * {@code CompletableFuture<Void>} — no unchecked casts between operation types.
+     */
+    private final Map<UUID, CompletableFuture<Void>> reservations = new ConcurrentHashMap<>();
     private final Map<UUID, Long> appliedRevisions = new ConcurrentHashMap<>();
 
     public SkinService(SkinRepository repository, MojangClient mojang, MineSkinClient mineSkin,
@@ -99,17 +105,33 @@ public final class SkinService implements SkinApi {
 
     @Override
     public CompletableFuture<SkinTexture> resolveUrl(String url) {
-        ValidationResult validation = urlValidator.validate(url);
-        if (!validation.valid()) {
-            SkinApiException.Reason reason = switch (validation.reason()) {
-                case BLANK, TOO_LONG, INVALID_URL, MISSING_HOST, UNSUPPORTED_SCHEME,
-                        CREDENTIALS_IN_URL, UNSUPPORTED_PORT -> SkinApiException.Reason.INVALID_URL;
-                default -> SkinApiException.Reason.URL_NOT_ALLOWED;
-            };
+        // Stage 1 (this thread): pure syntax checks — no I/O, no blocking.
+        ValidationResult syntax = urlValidator.validateSyntax(url);
+        if (!syntax.valid()) {
+            SkinApiException.Reason reason = mapUrlReason(syntax.reason());
             return CompletableFuture.failedFuture(new SkinApiException(reason,
-                    "Rejected URL (" + validation.reason() + "): " + truncate(url)));
+                    "Rejected URL (" + syntax.reason() + "): " + truncate(url)));
         }
-        return caches.urlTextures().getOrLoad(url.trim(), mineSkin::generateFromUrl);
+        // Stage 2 (DNS executor): resolution with a hard timeout; never blocks the
+        // calling thread (GUI click / command handler).
+        return urlValidator.validateDnsAsync(syntax.host())
+                .thenCompose(dnsResult -> {
+                    if (!dnsResult.valid()) {
+                        SkinApiException.Reason reason = mapUrlReason(dnsResult.reason());
+                        return CompletableFuture.<SkinTexture>failedFuture(new SkinApiException(reason,
+                                "Rejected URL (" + dnsResult.reason() + "): " + truncate(url)));
+                    }
+                    return caches.urlTextures().getOrLoad(url.trim(), mineSkin::generateFromUrl);
+                });
+    }
+
+    private static SkinApiException.Reason mapUrlReason(ValidationResult.Reason reason) {
+        return switch (reason) {
+            case BLANK, TOO_LONG, INVALID_URL, MISSING_HOST, UNSUPPORTED_SCHEME,
+                    CREDENTIALS_IN_URL, UNSUPPORTED_PORT -> SkinApiException.Reason.INVALID_URL;
+            case DNS_FAILURE -> SkinApiException.Reason.DNS_FAILURE;
+            default -> SkinApiException.Reason.URL_NOT_ALLOWED;
+        };
     }
 
     @Override
@@ -181,7 +203,9 @@ public final class SkinService implements SkinApi {
                     SkinApiException.Reason.INVALID_USERNAME, "Invalid library name"));
         }
         String clean = name.trim();
-        return repository.findSelection(player)
+        // Library writes are state-changing per-player operations, so they share the
+        // same single-flight reservation as skin changes.
+        return singleFlight(player, () -> repository.findSelection(player)
                 .thenCompose(maybeSelection -> {
                     if (maybeSelection.isEmpty()) {
                         throw new CompletionException(new SkinApiException(
@@ -190,12 +214,12 @@ public final class SkinService implements SkinApi {
                     SkinSelection selection = maybeSelection.get();
                     return repository.saveLibraryEntry(player, clean, selection.texture(),
                             selection.source(), selection.sourceValue());
-                });
+                }));
     }
 
     @Override
     public CompletableFuture<Void> deleteFromLibrary(UUID player, String name) {
-        return repository.deleteLibraryEntry(player, name);
+        return singleFlight(player, () -> repository.deleteLibraryEntry(player, name));
     }
 
     // ------------------------------------------------------------- sync path
@@ -224,9 +248,13 @@ public final class SkinService implements SkinApi {
         return Optional.ofNullable(appliedRevisions.get(player));
     }
 
+    /**
+     * Drops session state for a disconnected player. Reservations are deliberately
+     * <b>not</b> cleared: an in-flight operation always runs to completion and
+     * releases its own slot, so clearing here could allow an overlapping request.
+     */
     public void forgetPlayer(UUID player) {
         appliedRevisions.remove(player);
-        inFlight.remove(player);
         caches.selectionCache().invalidate(player);
     }
 
@@ -281,18 +309,24 @@ public final class SkinService implements SkinApi {
 
     private <T> CompletableFuture<T> singleFlight(UUID player,
                                                  java.util.function.Supplier<CompletableFuture<T>> action) {
-        @SuppressWarnings("unchecked")
-        CompletableFuture<T> existing = (CompletableFuture<T>) inFlight.get(player);
-        if (existing != null && !existing.isDone()) {
+        CompletableFuture<Void> slot = claimReservation(player);
+        if (slot == null) {
             return CompletableFuture.failedFuture(new SkinApiException(
                     SkinApiException.Reason.REQUEST_IN_PROGRESS, "Another skin request is in progress"));
         }
-        @SuppressWarnings("unchecked")
-        CompletableFuture<T> created = (CompletableFuture<T>) (CompletableFuture<?>) action.get();
-        inFlight.put(player, (CompletableFuture<SkinApplyResult>) created);
         CompletableFuture<T> result = new CompletableFuture<>();
+        CompletableFuture<T> created;
+        try {
+            created = action.get();
+        } catch (Throwable syncFailure) {
+            // The action failed before producing a future: release the reservation and
+            // surface a typed error instead of leaving the slot stuck.
+            releaseReservation(player, slot);
+            result.completeExceptionally(unwrapToApi(syncFailure));
+            return result;
+        }
         created.whenComplete((value, error) -> {
-            inFlight.remove(player, (CompletableFuture<SkinApplyResult>) created);
+            releaseReservation(player, slot);
             if (error != null) {
                 result.completeExceptionally(unwrapToApi(error));
             } else {
@@ -300,6 +334,38 @@ public final class SkinService implements SkinApi {
             }
         });
         return result;
+    }
+
+    /**
+     * Atomically claims the player's request slot, or returns {@code null} when an
+     * operation is already in flight. Never runs the action here (no blocking work
+     * inside map callbacks).
+     */
+    CompletableFuture<Void> claimReservation(UUID player) {
+        while (true) {
+            CompletableFuture<Void> existing = reservations.get(player);
+            if (existing == null) {
+                CompletableFuture<Void> slot = new CompletableFuture<>();
+                if (reservations.putIfAbsent(player, slot) == null) {
+                    return slot;
+                }
+                continue; // lost a race to another claimant; retry
+            }
+            if (existing.isDone()) {
+                // Completed slot still mapped (release not finished yet): take over.
+                if (reservations.remove(player, existing)) {
+                    continue;
+                }
+                continue; // someone else took it over; retry
+            }
+            return null; // busy
+        }
+    }
+
+    /** Releases this operation's own slot. Keyed removal: stale releases are no-ops. */
+    void releaseReservation(UUID player, CompletableFuture<Void> slot) {
+        slot.complete(null);
+        reservations.remove(player, slot);
     }
 
     static Throwable unwrap(Throwable error) {

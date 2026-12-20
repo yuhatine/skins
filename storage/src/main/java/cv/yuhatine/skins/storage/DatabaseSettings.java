@@ -20,6 +20,8 @@ public record DatabaseSettings(
         long connectionTimeoutMs,
         long idleTimeoutMs,
         long maxLifetimeMs,
+        int workerThreads,
+        int queueCapacity,
         boolean autoMigrate,
         String tablePrefix) {
 
@@ -47,11 +49,19 @@ public record DatabaseSettings(
         if (maxLifetimeMs <= 0) {
             maxLifetimeMs = 1_800_000L;
         }
+        // 0 (or negative) = derive the worker count in the repository; the queue
+        // capacity defaults to 256 so bursts are absorbed but memory stays bounded.
+        if (workerThreads < 0) {
+            workerThreads = 0;
+        }
+        if (queueCapacity <= 0) {
+            queueCapacity = 256;
+        }
     }
 
     public static DatabaseSettings sqliteDefault(String file) {
         return new DatabaseSettings(DatabaseType.SQLITE, file, null, 0, null, null, null, null, null,
-                4, 1, 5_000L, 600_000L, 1_800_000L, true, "ys_");
+                4, 1, 5_000L, 600_000L, 1_800_000L, 0, 256, true, "ys_");
     }
 
     /** Table prefix must be a safe identifier fragment (letters, digits, underscore). */

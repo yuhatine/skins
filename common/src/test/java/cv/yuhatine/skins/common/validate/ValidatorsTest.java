@@ -83,7 +83,8 @@ class ValidatorsTest {
         SkinUrlValidator unresolvable = new SkinUrlValidator(host -> {
             throw new UnknownHostException(host);
         });
-        assertThat(unresolvable.validate("https://nope.example/skin.png").reason())
-                .isEqualTo(ValidationResult.Reason.BLOCKED_HOST);
+        // DNS failures are typed separately from policy blocks (remediation R1).
+        assertThat(unresolvable.validate("https://nope.unreachable-host.net/skin.png").reason())
+                .isEqualTo(ValidationResult.Reason.DNS_FAILURE);
     }
 }

@@ -109,6 +109,17 @@ public final class SqlDialect {
         return statements;
     }
 
+    /** Idempotent version insert: a lost race between two migrators must not fail. */
+    public String insertSchemaVersionIgnore() {
+        String base = "INSERT INTO " + table("schema_version")
+                + " (version, description, installed_at) VALUES (?, ?, ?)";
+        return switch (type) {
+            case SQLITE, POSTGRESQL -> base + " ON CONFLICT (version) DO NOTHING";
+            case MYSQL -> "INSERT IGNORE INTO " + table("schema_version")
+                    + " (version, description, installed_at) VALUES (?, ?, ?)";
+        };
+    }
+
     public String insertSchemaVersion() {
         return "INSERT INTO " + table("schema_version") + " (version, description, installed_at) VALUES (?, ?, ?)";
     }
