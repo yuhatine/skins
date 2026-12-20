@@ -7,20 +7,29 @@ on:
         description: 'Paper versions to test, space separated (validated before use; empty = default matrix)'
         required: false
         default: ''
+      purpur-versions:
+        description: 'Purpur versions, space separated (empty = default matrix)'
+        required: false
+        default: ''
+      leaf-versions:
+        description: 'Leaf versions, space separated (empty = default matrix)'
+        required: false
+        default: ''
       include_folia:
         description: 'Also test Folia (1.21.11 and 26.3)'
         type: boolean
         default: false
   schedule:
-    - cron: '17 3 * * 1' # weekly (Monday 03:17 UTC) — the default matrix
+    - cron: '17 3 * * 1' # weekly (Monday 03:17 UTC) — the default matrices
 
 permissions:
   contents: read
 
 jobs:
-  # The `versions` input drives the matrix (R7): tokens are syntax-validated and
-  # checked against the PaperMC Fill API before any job runs. Scheduled runs use the
-  # default matrix below.
+  # The `versions` inputs drive the matrices (validated before use). Scheduled runs
+  # use the default matrices below. Fork availability is probed against the forks'
+  # official APIs so that infrastructure failures and unsupported version
+  # combinations are distinguishable from genuine plugin failures.
   validate-and-plan:
     name: Validate requested versions
     runs-on: ubuntu-latest
@@ -28,6 +37,8 @@ jobs:
       matrix: ${{ steps.plan.outputs.matrix }}
       requested: ${{ steps.plan.outputs.requested }}
       folia: ${{ steps.plan.outputs.folia }}
+      purpur_matrix: ${{ steps.forks.outputs.purpur_matrix }}
+      leaf_matrix: ${{ steps.forks.outputs.leaf_matrix }}
     steps:
       # Pinned to actions/checkout v5.0.0
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
@@ -40,36 +51,76 @@ jobs:
           # Script-injection guard: only versions and separators are allowed.
           echo "$RAW" | grep -qE '^[0-9A-Za-z .\-]*$' \
             || { echo "::error::invalid characters in the versions input"; exit 1; }
-          echo "requested=$RAW" >> "$GITHUB_OUTPUT"
-          echo "folia=${{ inputs.include_folia && 'true' || 'false' }}" >> "$GITHUB_OUTPUT"
-
+          PURPUR_RAW="${{ inputs.purpur-versions }}"
+          LEAF_RAW="${{ inputs.leaf-versions }}"
+          for INPUT_RAW in "$PURPUR_RAW" "$LEAF_RAW"; do
+            echo "$INPUT_RAW" | grep -qE '^[0-9A-Za-z .\-]*$' \
+              || { echo "::error::invalid characters in a fork versions input"; exit 1; }
+          done
           JSON="["; FIRST=1; TESTED=""
           for V in $RAW; do
             echo "$V" | grep -qE '^[0-9]+(\.[0-9]+){1,2}(-rc[0-9]+)?$' \
               || { echo "::error::invalid Paper version token '$V'"; exit 1; }
             STATUS="$(curl -sf -o /dev/null -w '%{http_code}' \
-              "https://fill.papermc.io/v3/projects/paper/versions/$V")" \
-              || STATUS="000"
+              "https://fill.papermc.io/v3/projects/paper/versions/$V")" || STATUS="000"
             [ "$STATUS" = "200" ] || { echo "::error::unknown Paper version '$V' (Fill API returned $STATUS)"; exit 1; }
             if [ "$FIRST" = 1 ]; then JSON="\"$V\""; FIRST=0; else JSON="$JSON,\"$V\""; fi
             TESTED="$TESTED $V"
           done
           JSON="$JSON]"
           echo "matrix=$JSON" >> "$GITHUB_OUTPUT"
-          echo "tested=$TESTED" >> "$GITHUB_OUTPUT"
+          echo "requested=$RAW" >> "$GITHUB_OUTPUT"
+          echo "folia=${{ inputs.include_folia && 'true' || 'false' }}" >> "$GITHUB_OUTPUT"
           {
             echo "### Compatibility plan"
             echo "- Requested Paper versions: \`$RAW\`"
             echo "- Validated against fill.papermc.io: ✓"
+            echo "- Purpur: \`${{ inputs.purpur-versions || '1.21.11 26.4.1 (defaults)' }}\`"
+            echo "- Leaf: \`${{ inputs.leaf-versions || '1.21.11 26.3 (defaults)' }}\`"
             echo "- Folia: ${{ inputs.include_folia && 'included (1.21.11, 26.3)' || 'skipped — enable include_folia on manual dispatch' }}"
-            echo "- Java runtime per version: selected by scripts/smoke/run-paper.sh (21 for 1.21.x, 25 for 26.x)"
+            echo "- Java runtime per version: selected by scripts/smoke/run-server.sh (21 for 1.21.x, 25 for 26.x)"
           } >> "$GITHUB_STEP_SUMMARY"
+      - id: forks
+        run: |
+          set -euo pipefail
+          build_matrix() { # <project> <api-url-template> <versions...>
+            local PROJECT="$1" URL_TPL="$2"; shift 2
+            local JSON="[" FIRST=1
+            for V in "$@"; do
+              local STATUS AVAILABLE REASON JAVA
+              STATUS="$(curl -sf -o /dev/null -w '%{http_code}' "${URL_TPL//%V%/$V}")" || STATUS="000"
+              if [ "$STATUS" = "200" ]; then
+                AVAILABLE=true; REASON=""
+              elif [ "$STATUS" = "404" ]; then
+                AVAILABLE=false; REASON="unsupported (no $PROJECT build for $V)"
+              else
+                AVAILABLE=false; REASON="infrastructure ($PROJECT API returned $STATUS)"
+                echo "::warning::$PROJECT availability check for $V returned HTTP $STATUS — marking as infrastructure, not a plugin failure"
+              fi
+              if [[ "$V" == 26.* ]]; then JAVA=25; else JAVA=21; fi
+              if [ "$FIRST" = 1 ]; then FIRST=0; else JSON="$JSON,"; fi
+              JSON="$JSON{\"version\":\"$V\",\"java\":$JAVA,\"available\":$AVAILABLE,\"reason\":\"$REASON\"}"
+            done
+            echo "$JSON]"
+          }
+          PURPUR_VERSIONS="$PURPUR_RAW"
+          [ -n "$PURPUR_VERSIONS" ] || PURPUR_VERSIONS="1.21.11 26.4.1"
+          LEAF_VERSIONS="$LEAF_RAW"
+          [ -n "$LEAF_VERSIONS" ] || LEAF_VERSIONS="1.21.11 26.3"
+          # Version-token validation for fork matrices (defense in depth).
+          for V in $PURPUR_VERSIONS $LEAF_VERSIONS; do
+            echo "$V" | grep -qE '^[0-9]+(\.[0-9]+){1,2}$' \
+              || { echo "::error::invalid fork version token '$V'"; exit 1; }
+          done
+          echo "purpur_matrix=$(build_matrix purpur 'https://api.purpurmc.org/v2/purpur/%V%/latest' $PURPUR_VERSIONS)" >> "$GITHUB_OUTPUT"
+          echo "leaf_matrix=$(build_matrix leaf 'https://api.github.com/repos/Winds-Studio/Leaf/releases/tags/ver-%V%' $LEAF_VERSIONS)" >> "$GITHUB_OUTPUT"
 
   paper:
     name: Paper ${{ matrix.version }}
     needs: validate-and-plan
     if: needs.validate-and-plan.outputs.matrix != ''
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -78,7 +129,7 @@ jobs:
       # Pinned to actions/checkout v5.0.0
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
       # Paper 1.21.x needs Java 21; Paper 26.x needs Java 25 — both are installed and
-      # scripts/smoke/run-paper.sh picks the right one per version.
+      # scripts/smoke/run-server.sh picks the right one per version.
       # Pinned to actions/setup-java v5.0.0
       - uses: actions/setup-java@dded0888837ed1f317902acf8a20df0ad188d165
         with:
@@ -90,13 +141,10 @@ jobs:
           java-version: 21
       # Pinned to gradle/actions setup-gradle v4.3.1
       - uses: gradle/actions/setup-gradle@06832c7b30a0129d7fb559bcc6e43d26f6374244
-      # Narrow task list: the smoke test only needs the Paper artifact and the
-      # driver plugin, so a Velocity-containing checkout does not resolve
-      # velocity-api (its repository is a separate, occasional network dependency).
       - name: Build
         run: ./gradlew test :platform:paper:shadowJar :test-driver:jar --stacktrace
       - name: Run headless smoke test
-        run: bash scripts/smoke/run-paper.sh "${{ matrix.version }}"
+        run: bash scripts/smoke/run-server.sh paper "${{ matrix.version }}"
       - name: Upload logs
         if: failure()
         # Pinned to actions/upload-artifact v4.6.2
@@ -108,11 +156,92 @@ jobs:
             test-runtime/paper-${{ matrix.version }}/console.log
           if-no-files-found: ignore
 
+  purpur:
+    name: Purpur ${{ matrix.version }}
+    needs: validate-and-plan
+    if: needs.validate-and-plan.outputs.purpur_matrix != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.validate-and-plan.outputs.purpur_matrix) }}
+    steps:
+      # Pinned to actions/checkout v5.0.0
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+      - uses: actions/setup-java@dded0888837ed1f317902acf8a20df0ad188d165
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+      - uses: gradle/actions/setup-gradle@06832c7b30a0129d7fb559bcc6e43d26f6374244
+      - name: Build
+        run: ./gradlew test :platform:paper:shadowJar :test-driver:jar --stacktrace
+      - name: Skip notice (unsupported combination)
+        if: matrix.available == false
+        run: |
+          echo "::notice::Purpur ${{ matrix.version }}: not tested — ${{ matrix.reason }}"
+          echo "### Skipped" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Purpur ${{ matrix.version }}: ${{ matrix.reason }}" >> "$GITHUB_STEP_SUMMARY"
+      - name: Run headless smoke test
+        if: matrix.available == true
+        run: bash scripts/smoke/run-server.sh purpur "${{ matrix.version }}"
+      - name: Upload logs
+        if: failure() && matrix.available == true
+        # Pinned to actions/upload-artifact v4.6.2
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: compat-purpur-${{ matrix.version }}-logs
+          path: |
+            test-runtime/purpur-${{ matrix.version }}/logs/latest.log
+            test-runtime/purpur-${{ matrix.version }}/console.log
+          if-no-files-found: ignore
+
+  leaf:
+    name: Leaf ${{ matrix.version }}
+    needs: validate-and-plan
+    if: needs.validate-and-plan.outputs.leaf_matrix != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.validate-and-plan.outputs.leaf_matrix) }}
+    steps:
+      # Pinned to actions/checkout v5.0.0
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+      - uses: actions/setup-java@dded0888837ed1f317902acf8a20df0ad188d165
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+      - uses: gradle/actions/setup-gradle@06832c7b30a0129d7fb559bcc6e43d26f6374244
+      - name: Build
+        run: ./gradlew test :platform:paper:shadowJar :test-driver:jar --stacktrace
+      - name: Skip notice (unsupported combination)
+        if: matrix.available == false
+        run: |
+          echo "::notice::Leaf ${{ matrix.version }}: not tested — ${{ matrix.reason }}"
+          echo "### Skipped" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Leaf ${{ matrix.version }}: ${{ matrix.reason }}" >> "$GITHUB_STEP_SUMMARY"
+      - name: Run headless smoke test
+        if: matrix.available == true
+        run: bash scripts/smoke/run-server.sh leaf "${{ matrix.version }}"
+      - name: Upload logs
+        if: failure() && matrix.available == true
+        # Pinned to actions/upload-artifact v4.6.2
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: compat-leaf-${{ matrix.version }}-logs
+          path: |
+            test-runtime/leaf-${{ matrix.version }}/logs/latest.log
+            test-runtime/leaf-${{ matrix.version }}/console.log
+          if-no-files-found: ignore
+
   folia:
     name: Folia ${{ matrix.version }}
     needs: validate-and-plan
     if: github.event_name == 'workflow_dispatch' && inputs.include_folia
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -129,9 +258,6 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@06832c7b30a0129d7fb559bcc6e43d26f6374244
-      # Narrow task list: the smoke test only needs the Paper artifact and the
-      # driver plugin, so a Velocity-containing checkout does not resolve
-      # velocity-api (its repository is a separate, occasional network dependency).
       - name: Build
         run: ./gradlew test :platform:paper:shadowJar :test-driver:jar --stacktrace
       - name: Run Folia headless smoke test
@@ -150,16 +276,25 @@ jobs:
   summary:
     name: Verification summary
     runs-on: ubuntu-latest
-    needs: [validate-and-plan, paper]
+    needs: [validate-and-plan, paper, purpur, leaf]
     if: always()
     steps:
       # Pinned to actions/checkout v5.0.0
       - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
       - name: Record what was tested and what was skipped
+        env:
+          PURPUR_MATRIX: ${{ needs.validate-and-plan.outputs.purpur_matrix }}
+          LEAF_MATRIX: ${{ needs.validate-and-plan.outputs.leaf_matrix }}
+          PAPER_RESULT: ${{ needs.paper.result }}
+          PURPUR_RESULT: ${{ needs.purpur.result }}
+          LEAF_RESULT: ${{ needs.leaf.result }}
         run: |
           {
             echo "### Compatibility result"
             echo "- Requested: \`${{ needs.validate-and-plan.outputs.requested }}\`"
-            echo "- Tested (Paper): see the matrix jobs above"
+            echo "- Paper job: $PAPER_RESULT"
+            echo "- Purpur job: $PURPUR_RESULT — matrix: \`$PURPUR_MATRIX\`"
+            echo "- Leaf job: $LEAF_RESULT — matrix: \`$LEAF_MATRIX\`"
             echo "- Folia: ${{ github.event_name == 'workflow_dispatch' && inputs.include_folia && 'included in this run' || 'skipped (only runs on manual dispatch with include_folia)' }}"
+            echo "- Matrix entries with available=false were skipped as unsupported/infrastructure (never counted as tests)"
           } >> "$GITHUB_STEP_SUMMARY"

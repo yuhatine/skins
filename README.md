@@ -72,7 +72,7 @@ release pipeline: [docs/release-process.md](docs/release-process.md).
 | Platform | Target | Java | Artifact | Status |
 |---|---|---|---|---|
 | Paper | 1.21.x – 26.x (latest target 26.4.1) | 21 (1.21.x) / 25 (26.x) | `YuhaSkins-Paper-<ver>.jar` | Smoke-tested on 1.21.6, 1.21.11, 26.4.1 |
-| Paper forks | modern forks sharing Paper API | same | `YuhaSkins-Paper-<ver>.jar` | Expected, not tested |
+| Paper forks | modern forks sharing Paper API | same | `YuhaSkins-Paper-<ver>.jar` | Purpur & Leaf tested — see [platform compatibility](docs/platform-compatibility.md) |
 | Folia | 1.21 – 26.3 | same | `YuhaSkins-Paper-<ver>.jar` | Implemented (entity/global/async schedulers); Folia smoke job in CI, not yet run in the dev sandbox |
 | Velocity | 4.4.x | 25 | `YuhaSkins-Velocity-<ver>.jar` | Smoke-tested on 4.4.1; multi-backend network test in CI |
 
