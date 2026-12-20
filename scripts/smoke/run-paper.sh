@@ -13,10 +13,10 @@ PROJECT="${SERVER_PROJECT:-paper}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 RUNTIME="$ROOT/test-runtime/$PROJECT-$MC_VERSION"
-PLUGIN_JAR="$ROOT/platform/paper/build/libs/YuhaSkins-Paper-1.0.0.jar"
+PLUGIN_JAR="$(ls "$ROOT"/platform/paper/build/libs/YuhaSkins-Paper-*.jar 2>/dev/null | head -1 || true)"
 DRIVER_JAR="$ROOT/test-driver/build/libs/test-driver-1.0.0.jar"
 
-[ -f "$PLUGIN_JAR" ] || { echo "Build first: ./gradlew :platform:paper:shadowJar" >&2; exit 1; }
+[ -n "$PLUGIN_JAR" ] && [ -f "$PLUGIN_JAR" ] || { echo "Build first: ./gradlew :platform:paper:shadowJar" >&2; exit 1; }
 [ -f "$DRIVER_JAR" ] || { echo "Build first: ./gradlew :test-driver:jar" >&2; exit 1; }
 
 mkdir -p "$RUNTIME/plugins" "$RUNTIME/logs"

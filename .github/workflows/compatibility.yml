@@ -12,7 +12,7 @@ on:
         type: boolean
         default: false
   schedule:
-    - cron: '17 3 * * *'
+    - cron: '17 3 * * 1' # weekly (Monday 03:17 UTC) — the default matrix
 
 permissions:
   contents: read

@@ -1,0 +1,62 @@
+name: Branch rules
+
+# Enforces the branching strategy (docs/branching-strategy.md):
+#   - branch naming conventions
+#   - platform version branches carry matching version metadata
+#   - pull-request merge targets follow the lifecycle
+# The same rules run locally via scripts/branch/test-validate-branch.sh.
+#
+# Repository protections that cannot be enforced here (configure manually in
+# GitHub settings, see docs/branching-strategy.md §11):
+#   - branch protection / required checks for master, dev, velo
+#   - restriction of direct pushes to released version branches
+#   - tag immutability rules
+
+on:
+  push:
+    branches-ignore: [gh-pages]
+  pull_request:
+    types: [opened, reopened, synchronize]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: branch-rules-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Validate branch rules
+    runs-on: ubuntu-latest
+    steps:
+      # Pinned to actions/checkout v5.0.0
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+        with:
+          fetch-depth: 0
+
+      - name: Resolve branch and base
+        id: refs
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            echo "branch=${{ github.event.pull_request.head.ref }}" >> "$GITHUB_OUTPUT"
+            echo "base=${{ github.event.pull_request.base.ref }}" >> "$GITHUB_OUTPUT"
+            echo "event=pull_request" >> "$GITHUB_OUTPUT"
+          else
+            echo "branch=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+            echo "base=" >> "$GITHUB_OUTPUT"
+            echo "event=push" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Validate branch rules
+        run: bash scripts/branch/validate-branch.sh "${{ steps.refs.outputs.branch }}" "${{ steps.refs.outputs.event }}" "${{ steps.refs.outputs.base }}"
+
+      - name: Report
+        if: always()
+        run: |
+          {
+            echo "### Branch rules"
+            echo "- Branch: \`${{ steps.refs.outputs.branch }}\`"
+            echo "- Event: \`${{ steps.refs.outputs.event }}\`${{ steps.refs.outputs.base && format(' → `{0}`', steps.refs.outputs.base) || '' }}"
+            echo "- Convention: see docs/branching-strategy.md"
+          } >> "$GITHUB_STEP_SUMMARY"

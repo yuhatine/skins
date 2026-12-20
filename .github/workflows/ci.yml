@@ -2,9 +2,15 @@ name: CI
 
 on:
   push:
-    branches: [master, velo, '[0-9]+.[0-9]+.[0-9]+']
+    branches:
+      - master
+      - dev
+      - velo
+      - 'paper-[0-9]+.[0-9]+.[0-9]+'
+      - 'velo-[0-9]+.[0-9]+.[0-9]+'
+      - '[0-9]+.[0-9]+.[0-9]+' # legacy released version branches
   pull_request:
-    branches: [master, velo]
+    branches: [master, dev, velo]
 
 permissions:
   contents: read

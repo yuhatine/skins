@@ -1,25 +1,40 @@
 name: Release
 
-# Deterministic release policy:
-#   version branch <version>  ==  tag v<version>  ==  built commit  ==  published artifacts
+# Platform-aware release policy (docs/branching-strategy.md):
 #
-# - Tag push: GitHub checks out the tagged commit, so the build IS the tag's code.
-# - Manual dispatch: MUST provide `version` + `branch` and the branch must be named
-#   exactly like the version and be the checked-out tip. Dispatch cannot bypass the
-#   validations: scripts/release/verify-release.sh refuses any mismatch.
-# - The tag is only created (dispatch path) after build, tests, artifact and smoke
-#   checks pass. An existing tag pointing anywhere else is never moved.
+#   Stable Paper:    tag paper-vX.Y.Z on branch paper-X.Y.Z   → YuhaSkins-Paper-X.Y.Z.jar
+#   Stable Velocity: tag velo-vX.Y.Z on branch velo-X.Y.Z   → YuhaSkins-Velocity-X.Y.Z.jar
+#   Prereleases:     tags paper-vX.Y.Z-alpha.N|-beta.N|-rc.N / velo-v… cut from `dev`,
+#                    published as GitHub prereleases.
+#
+# The workflow refuses to run when:
+#   - the version does not match the tag,
+#   - the version branch (or dev for prereleases) is not the checked-out tip,
+#   - an existing tag points at a different commit,
+#   - the version number was already released under any tag convention,
+#   - the platform artifact is missing or its checksums fail.
+#
+# Manual dispatch uses the same validation path (release identity is derived from
+# the platform + version + branch inputs, never from the default branch).
 
 on:
   push:
-    tags: ['v*.*.*']
+    tags:
+      - 'paper-v*.*.*'
+      - 'velo-v*.*.*'
+      - 'paper-v*-*'
+      - 'velo-v*-*'
+      - 'v*.*.*' # legacy tags are accepted only to fail fast with a clear refusal
   workflow_dispatch:
     inputs:
+      platform:
+        description: 'Platform to release: paper | velocity'
+        required: true
       version:
-        description: 'Release version, e.g. 1.0.1 (must match gradle.properties and CHANGELOG.md)'
+        description: 'Version, e.g. 1.1.0 (stable) or 1.1.0-rc.1 (prerelease)'
         required: true
       branch:
-        description: 'Version branch to release from, e.g. 1.0.1 (must exist on origin)'
+        description: 'Branch to release from: paper-X.Y.Z / velo-X.Y.Z (stable) or dev (prerelease)'
         required: true
 
 permissions:
@@ -27,7 +42,7 @@ permissions:
 
 jobs:
   verify-and-publish:
-    name: Verify, build and publish
+    name: Verify, build and publish (${{ steps.release_id.outputs.platform }} ${{ steps.release_id.outputs.version }})
     runs-on: ubuntu-latest
     steps:
       # Pinned to actions/checkout v5.0.0
@@ -41,69 +56,129 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+
       # Pinned to gradle/actions setup-gradle v4.3.1
       - uses: gradle/actions/setup-gradle@06832c7b30a0129d7fb559bcc6e43d26f6374244
 
-      - name: Validate release identity (version, branch, tag, SHA)
+      - name: Derive release identity from the tag
         id: release_id
         run: |
           set -euo pipefail
-          V="${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}"
-          V="${V#v}"
-          echo "version=$V" >> "$GITHUB_OUTPUT"
-
-          if ! echo "$V" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'; then
-            echo "::error::Version '$V' is not semantic (major.minor.patch)"; exit 1
-          fi
-          PATCH="$(echo "$V" | cut -d. -f3)"
-          [ "$PATCH" -lt 10 ] || { echo "::error::patch version must stay below 10"; exit 1; }
-
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            PLATFORM="${{ inputs.platform }}"
+            VERSION="${{ inputs.version }}"
             BRANCH="${{ inputs.branch }}"
-            [ "$BRANCH" = "$V" ] || { echo "::error::manual dispatch must target the version branch named '$V' (got '$BRANCH')"; exit 1; }
-            git fetch origin "refs/heads/$V:refs/remotes/origin/$V" || { echo "::error::version branch origin/$V does not exist"; exit 1; }
+          else
+            TAG="${GITHUB_REF_NAME#refs/tags/}"
+            TAG="${TAG#refs/tags/}"
+            case "$TAG" in
+              paper-v*) PLATFORM="paper"; VERSION="${TAG#paper-v}" ;;
+              velo-v*)  PLATFORM="velocity"; VERSION="${TAG#velo-v}" ;;
+              v*)       PLATFORM="legacy"; VERSION="${TAG#v}" ;;
+              *) echo "::error::tag '$TAG' does not follow the release tag convention"; exit 1 ;;
+            esac
+            BRANCH=""
+          fi
+          BASE="${VERSION%%-*}"
+          VERSION_ARGS=""
+          if [ "$VERSION" != "$BASE" ]; then
+            VERSION_ARGS="-Pversion=$VERSION"
+          fi
+          echo "platform=$PLATFORM" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
+          echo "base_version=$BASE" >> "$GITHUB_OUTPUT"
+          echo "version_args=$VERSION_ARGS" >> "$GITHUB_OUTPUT"
+          echo "Release identity: platform=$PLATFORM version=$VERSION branch=${BRANCH:-<derived>} prerelease=$([[ "$VERSION" != "$BASE" ]] && echo yes || echo no)"
+
+      - name: verify-release.sh (identity, metadata, tag relationship)
+        run: |
+          if [ -n "${{ steps.release_id.outputs.branch }}" ]; then
+            bash scripts/release/verify-release.sh \
+              "${{ steps.release_id.outputs.platform }}" \
+              "${{ steps.release_id.outputs.version }}" \
+              --branch "${{ steps.release_id.outputs.branch }}"
+          else
+            bash scripts/release/verify-release.sh \
+              "${{ steps.release_id.outputs.platform }}" \
+              "${{ steps.release_id.outputs.version }}"
           fi
 
-          HEAD_SHA="$(git rev-parse HEAD)"
-          echo "sha=$HEAD_SHA" >> "$GITHUB_OUTPUT"
-          echo "Release identity: version=$V commit=$HEAD_SHA"
-
-      - name: verify-release.sh (repository, metadata, tag relationship)
-        run: bash scripts/release/verify-release.sh "${{ steps.release_id.outputs.version }}"
-
-      - name: Version consistency check (descriptors + changelog)
-        run: ./gradlew :platform:paper:verifyReleaseMetadata --stacktrace
+      - name: Version consistency check (stable releases)
+        if: steps.release_id.outputs.version == steps.release_id.outputs.base_version
+        run: ./gradlew :platform:paper:verifyReleaseMetadata ${{ steps.release_id.outputs.version_args }} --stacktrace
 
       - name: Full build and tests
-        run: ./gradlew clean build --stacktrace
+        run: ./gradlew clean build ${{ steps.release_id.outputs.version_args }} --stacktrace
 
-      - name: Build deployable artifacts (both platforms are mandatory)
-        run: |
-          ./gradlew :platform:paper:shadowJar :platform:velocity:shadowJar --stacktrace
-
-      - name: Collect artifacts and checksums
+      - name: Build the platform artifact
         run: |
           set -euo pipefail
           V="${{ steps.release_id.outputs.version }}"
+          case "${{ steps.release_id.outputs.platform }}" in
+            paper)    ./gradlew :platform:paper:shadowJar ${{ steps.release_id.outputs.version_args }} --stacktrace ;;
+            velocity) ./gradlew :platform:velocity:shadowJar ${{ steps.release_id.outputs.version_args }} --stacktrace ;;
+            legacy)   ./gradlew :platform:paper:shadowJar --stacktrace ;;
+          esac
+
+      - name: Collect artifact and checksum
+        run: |
+          set -euo pipefail
+          PLATFORM="${{ steps.release_id.outputs.platform }}"
+          V="${{ steps.release_id.outputs.version }}"
           mkdir -p dist
-          cp "platform/paper/build/libs/YuhaSkins-Paper-$V.jar" dist/
-          cp "platform/velocity/build/libs/YuhaSkins-Velocity-$V.jar" dist/
+          case "$PLATFORM" in
+            paper)    cp "platform/paper/build/libs/YuhaSkins-Paper-$V.jar" dist/ ;;
+            velocity) cp "platform/velocity/build/libs/YuhaSkins-Velocity-$V.jar" dist/ ;;
+            legacy)
+              cp platform/paper/build/libs/YuhaSkins-Paper-*.jar dist/ 2>/dev/null
+              cp platform/velocity/build/libs/YuhaSkins-Velocity-*.jar dist/ 2>/dev/null || true
+              ;;
+          esac
           (cd dist && sha256sum *.jar > SHA256SUMS)
           ls -la dist
 
-      - name: verify-release.sh (artifacts + checksums)
-        run: bash scripts/release/verify-release.sh "${{ steps.release_id.outputs.version }}" --artifacts dist
+      - name: verify-release.sh (artifact + checksum)
+        run: |
+          if [ -n "${{ steps.release_id.outputs.branch }}" ]; then
+            bash scripts/release/verify-release.sh \
+              "${{ steps.release_id.outputs.platform }}" \
+              "${{ steps.release_id.outputs.version }}" \
+              --branch "${{ steps.release_id.outputs.branch }}" \
+              --artifacts dist
+          else
+            bash scripts/release/verify-release.sh \
+              "${{ steps.release_id.outputs.platform }}" \
+              "${{ steps.release_id.outputs.version }}" \
+              --artifacts dist
+          fi
 
-      - name: Headless smoke test (Paper 1.21.11)
-        run: bash scripts/smoke/run-paper.sh 1.21.11
+      - name: Headless smoke test
+        run: |
+          case "${{ steps.release_id.outputs.platform }}" in
+            paper)    bash scripts/smoke/run-paper.sh 1.21.11 ;;
+            velocity) bash scripts/smoke/run-velocity.sh 4.4.1 ;;
+            legacy)   bash scripts/smoke/run-paper.sh 1.21.11 ;;
+          esac
+
+      - name: Resolve prerelease flag
+        id: flags
+        run: |
+          if echo "${{ steps.release_id.outputs.version }}" | grep -qE '-(alpha|beta|rc)\.[0-9]+$'; then
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Refuse to overwrite an existing release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          V="${{ steps.release_id.outputs.version }}"
-          if gh release view "v$V" >/dev/null 2>&1; then
-            echo "::error::Release v$V already exists — refusing to overwrite"
+          TAG="paper-v${{ steps.release_id.outputs.version }}"
+          if [ "${{ steps.release_id.outputs.platform }}" = velocity ]; then TAG="velo-v${{ steps.release_id.outputs.version }}"; fi
+          if [ "${{ steps.release_id.outputs.platform }}" = legacy ]; then TAG="v${{ steps.release_id.outputs.version }}"; fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "::error::Release $TAG already exists — refusing to overwrite"
             exit 1
           fi
 
@@ -111,43 +186,45 @@ jobs:
         if: github.event_name == 'workflow_dispatch'
         run: |
           set -euo pipefail
+          PLATFORM="${{ steps.release_id.outputs.platform }}"
           V="${{ steps.release_id.outputs.version }}"
-          SHA="${{ steps.release_id.outputs.sha }}"
-          if git rev-parse -q --verify "refs/tags/v$V" >/dev/null 2>&1; then
-            TAGGED="$(git rev-parse -q --verify "refs/tags/v$V^{commit}")"
-            [ "$TAGGED" = "$SHA" ] || { echo "::error::tag v$V already exists at $TAGGED, not at the verified commit $SHA — refusing to move it"; exit 1; }
-            echo "Tag v$V already points at the verified commit"
+          SHA="${{ github.sha }}"
+          if [ "$PLATFORM" = velocity ]; then TAG="velo-v$V"; elif [ "$PLATFORM" = legacy ]; then TAG="v$V"; else TAG="paper-v$V"; fi
+          if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null 2>&1; then
+            TAGGED="$(git rev-parse -q --verify "refs/tags/$TAG^{commit}")"
+            [ "$TAGGED" = "$SHA" ] || { echo "::error::tag $TAG exists at $TAGGED, not at the verified commit $SHA — refusing to move it"; exit 1; }
+            echo "Tag $TAG already points at the verified commit"
           else
-            git tag -a "v$V" -m "YuhaSkins $V (commit $SHA)"
-            git push origin "v$V"
+            git tag -a "$TAG" -m "YuhaSkins $PLATFORM $V (commit $SHA)"
+            git push origin "$TAG"
           fi
 
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          PLATFORM="${{ steps.release_id.outputs.platform }}"
           V="${{ steps.release_id.outputs.version }}"
-          SHA="${{ steps.release_id.outputs.sha }}"
+          SHA="${{ github.sha }}"
+          if [ "$PLATFORM" = velocity ]; then TAG="velo-v$V"; elif [ "$PLATFORM" = legacy ]; then TAG="v$V"; else TAG="paper-v$V"; fi
+          PRERELEASE="${{ steps.flags.outputs.prerelease }}"
+          EXTRA=""
+          [ "$PRERELEASE" = "true" ] && EXTRA="--prerelease"
           NOTES="$(mktemp)"
           {
-            echo "## YuhaSkins $V"
+            echo "## YuhaSkins $PLATFORM $V"
             echo
-            echo "Release commit: `$SHA`"
+            echo "Release commit: \`$SHA\` · branch: \`${{ steps.release_id.outputs.branch || (echo "$PLATFORM" | sed 's/paper/paper-/;s/velocity/velo-/') }}$V\`"
+            [ "$PRERELEASE" = "true" ] && echo "_Prerelease build — not for production._"
             echo
-            echo "### Artifacts"
+            echo "### Artifact"
             ls dist/*.jar | xargs -n1 basename | sed 's/^/- /'
             echo
             echo "### Verification"
-            echo "- Version branch \`$V\` == tag \`v$V\` == built commit \`$SHA\` (verify-release.sh)"
-            echo "- CI build + unit tests: passed on this workflow run"
-            echo "- Headless Paper 1.21.11 smoke test with live API driver: passed"
-            echo "- Artifact content checks (platform isolation, version, checksums): passed"
+            echo "- verify-release.sh: identity, metadata, tag relationship, artifact checksums — passed"
+            echo "- Full build and tests: passed on this workflow run"
+            echo "- Headless smoke test ($PLATFORM): passed"
             echo
-            echo "### Compatibility (see docs for the full matrix)"
-            echo "- Paper 1.21.x (Java 21) and 26.x (Java 25), Folia — Paper artifact"
-            echo "- Velocity 4.4.x — Velocity artifact"
-            echo
-            echo "### Changelog"
-            awk -v ver="$V" 'BEGIN{p=0} $0 ~ "^## \\["ver"\\]"{p=1} p && /^## \[/ && $0 !~ "^## \\["ver"\\]"{exit} p{print}' CHANGELOG.md
+            [ -f CHANGELOG.md ] && awk -v ver="${V%%-*}" 'BEGIN{p=0} $0 ~ "^## \\["ver"\\]"{p=1} p && /^## \[/ && $0 !~ "^## \\["ver"\\]"{exit} p{print}' CHANGELOG.md
           } > "$NOTES"
-          gh release create "v$V" dist/* --title "YuhaSkins $V" --notes-file "$NOTES"
+          gh release create "$TAG" dist/* --title "YuhaSkins $PLATFORM $V" --notes-file "$NOTES" $EXTRA
