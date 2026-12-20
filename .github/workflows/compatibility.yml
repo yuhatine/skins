@@ -51,12 +51,7 @@ jobs:
           # Script-injection guard: only versions and separators are allowed.
           echo "$RAW" | grep -qE '^[0-9A-Za-z .\-]*$' \
             || { echo "::error::invalid characters in the versions input"; exit 1; }
-          PURPUR_RAW="${{ inputs.purpur-versions }}"
-          LEAF_RAW="${{ inputs.leaf-versions }}"
-          for INPUT_RAW in "$PURPUR_RAW" "$LEAF_RAW"; do
-            echo "$INPUT_RAW" | grep -qE '^[0-9A-Za-z .\-]*$' \
-              || { echo "::error::invalid characters in a fork versions input"; exit 1; }
-          done
+
           JSON="["; FIRST=1; TESTED=""
           for V in $RAW; do
             echo "$V" | grep -qE '^[0-9]+(\.[0-9]+){1,2}(-rc[0-9]+)?$' \
@@ -81,12 +76,21 @@ jobs:
             echo "- Java runtime per version: selected by scripts/smoke/run-server.sh (21 for 1.21.x, 25 for 26.x)"
           } >> "$GITHUB_STEP_SUMMARY"
       - id: forks
+        env:
+          PURPUR_VERSIONS: ${{ inputs.purpur-versions || '1.21.11 26.4.1' }}
+          LEAF_VERSIONS: ${{ inputs.leaf-versions || '1.21.11 26.3' }}
         run: |
           set -euo pipefail
+          for INPUT in "$PURPUR_VERSIONS" "$LEAF_VERSIONS"; do
+            echo "$INPUT" | grep -qE '^[0-9A-Za-z .\-]*$' \
+              || { echo "::error::invalid characters in a fork versions input"; exit 1; }
+          done
           build_matrix() { # <project> <api-url-template> <versions...>
             local PROJECT="$1" URL_TPL="$2"; shift 2
             local JSON="[" FIRST=1
             for V in "$@"; do
+              echo "$V" | grep -qE '^[0-9]+(\.[0-9]+){1,2}$' \
+                || { echo "::error::invalid fork version token '$V'"; exit 1; }
               local STATUS AVAILABLE REASON JAVA
               STATUS="$(curl -sf -o /dev/null -w '%{http_code}' "${URL_TPL//%V%/$V}")" || STATUS="000"
               if [ "$STATUS" = "200" ]; then
@@ -103,15 +107,8 @@ jobs:
             done
             echo "$JSON]"
           }
-          PURPUR_VERSIONS="$PURPUR_RAW"
-          [ -n "$PURPUR_VERSIONS" ] || PURPUR_VERSIONS="1.21.11 26.4.1"
-          LEAF_VERSIONS="$LEAF_RAW"
-          [ -n "$LEAF_VERSIONS" ] || LEAF_VERSIONS="1.21.11 26.3"
-          # Version-token validation for fork matrices (defense in depth).
-          for V in $PURPUR_VERSIONS $LEAF_VERSIONS; do
-            echo "$V" | grep -qE '^[0-9]+(\.[0-9]+){1,2}$' \
-              || { echo "::error::invalid fork version token '$V'"; exit 1; }
-          done
+          echo "purpur_matrix=$(build_matrix purpur 'https://api.purpurmc.org/v2/purpur/%V%/latest' $PURPUR_VERSIONS)" >> "$GITHUB_OUTPUT"
+          echo "leaf_matrix=$(build_matrix leaf 'https://api.github.com/repos/Winds-Studio/Leaf/releases/tags/ver-%V%' $LEAF_VERSIONS)" >> "$GITHUB_OUTPUT"
           echo "purpur_matrix=$(build_matrix purpur 'https://api.purpurmc.org/v2/purpur/%V%/latest' $PURPUR_VERSIONS)" >> "$GITHUB_OUTPUT"
           echo "leaf_matrix=$(build_matrix leaf 'https://api.github.com/repos/Winds-Studio/Leaf/releases/tags/ver-%V%' $LEAF_VERSIONS)" >> "$GITHUB_OUTPUT"
 
