@@ -65,6 +65,8 @@ database:
   sqlite:
     file: "data/yuhaskins.db"
 EOF
+# The driver asserts exact revisions/counts: every run must start from an empty DB.
+rm -f plugins/YuhaSkins/data/yuhaskins.db plugins/YuhaSkins/data/yuhaskins.db-wal plugins/YuhaSkins/data/yuhaskins.db-shm
 
 # Paper 1.21.x runs on Java 21; Paper 26.x requires Java 25. CI installs both
 # toolchains and exports JAVA_HOME_<major>_X64, so pick the right binary here.

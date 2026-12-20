@@ -132,12 +132,19 @@ public final class PacketEventsBridge {
         profile.removeProperty("textures");
         profile.setProperty(new ProfileProperty("textures", texture.value(), texture.signature()));
         player.setPlayerProfile(profile);
+        // Folia: hide/show touches the *viewer's* entity state, so each viewer's
+        // share runs on that viewer's entity scheduler — never cross-region.
         for (Player viewer : Bukkit.getOnlinePlayers()) {
             if (viewer.equals(player)) {
                 continue;
             }
-            viewer.hidePlayer(plugin, player);
-            viewer.showPlayer(plugin, player);
+            scheduler.entity(viewer, () -> {
+                if (!viewer.isOnline() || !player.isOnline()) {
+                    return;
+                }
+                viewer.hidePlayer(plugin, player);
+                viewer.showPlayer(plugin, player);
+            });
         }
         player.sendHealthUpdate();
     }
