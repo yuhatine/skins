@@ -90,8 +90,11 @@ jobs:
           java-version: 21
       # Pinned to gradle/actions setup-gradle v4.3.1
       - uses: gradle/actions/setup-gradle@06832c7b30a0129d7fb559bcc6e43d26f6374244
+      # Narrow task list: the smoke test only needs the Paper artifact and the
+      # driver plugin, so a Velocity-containing checkout does not resolve
+      # velocity-api (its repository is a separate, occasional network dependency).
       - name: Build
-        run: ./gradlew build :platform:paper:shadowJar :test-driver:jar --stacktrace
+        run: ./gradlew test :platform:paper:shadowJar :test-driver:jar --stacktrace
       - name: Run headless smoke test
         run: bash scripts/smoke/run-paper.sh "${{ matrix.version }}"
       - name: Upload logs
@@ -126,8 +129,11 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@06832c7b30a0129d7fb559bcc6e43d26f6374244
+      # Narrow task list: the smoke test only needs the Paper artifact and the
+      # driver plugin, so a Velocity-containing checkout does not resolve
+      # velocity-api (its repository is a separate, occasional network dependency).
       - name: Build
-        run: ./gradlew build :platform:paper:shadowJar :test-driver:jar --stacktrace
+        run: ./gradlew test :platform:paper:shadowJar :test-driver:jar --stacktrace
       - name: Run Folia headless smoke test
         run: bash scripts/smoke/run-folia.sh "${{ matrix.version }}"
       - name: Upload logs
