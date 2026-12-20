@@ -62,10 +62,41 @@ final class MigrationRunner {
         };
     }
 
+    /**
+     * Enables WAL once. Converting the journal mode requires brief exclusive access,
+     * so a concurrent migrator would get SQLITE_BUSY — check first, retry a few
+     * times if the conversion actually has to happen, and skip when another
+     * connection already switched the database to WAL.
+     */
+    private void ensureWal(Connection connection) throws SQLException {
+        try (Statement statement = connection.createStatement();
+             ResultSet mode = statement.executeQuery("PRAGMA journal_mode")) {
+            if (mode.next() && "wal".equalsIgnoreCase(mode.getString(1))) {
+                return; // already WAL (another migrator converted it)
+            }
+        }
+        SQLException lastFailure = null;
+        for (int attempt = 0; attempt < 10; attempt++) {
+            try (Statement statement = connection.createStatement()) {
+                statement.execute("PRAGMA journal_mode = WAL");
+                return;
+            } catch (SQLException busy) {
+                lastFailure = busy; // another connection holds the database: retry
+                try {
+                    Thread.sleep(150L);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw busy;
+                }
+            }
+        }
+        throw lastFailure;
+    }
+
     private int runSqlite(Connection connection) throws SQLException {
+        ensureWal(connection);
         try (Statement statement = connection.createStatement()) {
             statement.execute("PRAGMA busy_timeout = 5000");
-            statement.execute("PRAGMA journal_mode = WAL");
         }
         boolean previousAutoCommit = connection.getAutoCommit();
         try (Statement statement = connection.createStatement()) {

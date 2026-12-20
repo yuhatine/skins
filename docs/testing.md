@@ -4,7 +4,13 @@ Three levels plus manual acceptance. No test is reported as passing if it was sk
 
 ## Unit tests (run on every build)
 
-- `common`: `ValidatorsTest` (username/URL/SSRF), `TexturePropertyParserTest`,
+- `common`: `ValidatorsTest` (username/URL/SSRF), `SkinUrlValidatorAsyncTest`
+  (async DNS: public/private IPv4+IPv6/loopback/ULA/2001:db8/IPv4-mapped, DNS
+  failure, hard timeout, executor saturation, concurrency), `SkinServiceUrlNonBlockingTest`
+  (proves `applyUrl` never blocks the calling thread while DNS is pending),
+  `SkinServiceConcurrencyTest` (atomic single-flight: same-player overlap, different
+  players, release after success/failure/sync-throw, stale release, `forgetPlayer`
+  during in-flight), `TexturePropertyParserTest`,
   `TextRendererTest` (MiniMessage/legacy/hex/smallcaps/escaping), `AsyncTtlCacheTest`
   (TTL, bounds, single-flight, negative caching), `MojangClientTest` and
   `MineSkinClientTest` (stub HTTP servers: success, 404, 429, 500, timeouts, headers),
@@ -12,7 +18,10 @@ Three levels plus manual acceptance. No test is reported as passing if it was sk
   revision semantics, library save/delete/pagination, failure mapping).
 - `storage`: `SkinRepositoryContractTest` on SQLite (migrations, selections,
   revisions, cross-instance serialisation, library ownership/pagination, unavailable
-  path handling) + dialect/settings unit tests.
+  path handling), `MigrationRunnerTest` (fresh/upgrade/idempotent/failing migration,
+  concurrent migrators), `StorageExecutorTest` (bounded queue saturation, rejection
+  latency, shutdown with pending tasks), `MojangClientTest`/`MineSkinClientTest`,
+  plus dialect/settings unit tests.
 - `api`: descriptor/consistency tests are executed by `verifyReleaseMetadata`.
 
 ## Integration tests
@@ -50,9 +59,14 @@ Verified results (development sandbox):
 
 ## CI
 
-`ci.yml` (build/tests on JDK 21 + 25, artifact upload, API-drift guard, smoke matrix),
-`compatibility.yml` (nightly/manual Paper + optional Folia matrix),
-`dependency-review.yml`, `release.yml` (verify → build → smoke → publish).
+`ci.yml` (build/tests on JDK 21 + 25, API-drift guard, Paper smoke matrix,
+**Velocity runtime smoke**, artifact upload),
+`compatibility.yml` (nightly/manual Paper matrix driven by the validated `versions`
+input + optional Folia matrix),
+`dependency-review.yml` (actions pinned to commit SHAs),
+`release.yml` (identity validation → verify-release.sh → build → smoke → publish),
+`prepare-release.yml` (version branch creation with validations).
+All third-party actions are pinned to immutable commit SHAs.
 
 ## Manual acceptance (required before release)
 
