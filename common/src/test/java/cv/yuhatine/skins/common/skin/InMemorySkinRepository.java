@@ -18,7 +18,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
 /** In-memory repository used to test the service orchestration without a database. */
-final class InMemorySkinRepository implements SkinRepository {
+class InMemorySkinRepository implements SkinRepository {
 
     private final Map<UUID, SkinSelection> selections = new LinkedHashMap<>();
     private final Map<UUID, Long> revisions = new LinkedHashMap<>();

@@ -207,6 +207,9 @@ public final class YuhaSkinsPlugin extends JavaPlugin {
         if (packets != null) {
             packets.shutdown();
         }
+        if (urlValidator != null) {
+            urlValidator.close(); // releases the bounded DNS executor
+        }
         if (repository != null) {
             repository.close();
         }

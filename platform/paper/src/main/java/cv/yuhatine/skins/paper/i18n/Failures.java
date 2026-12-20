@@ -16,6 +16,7 @@ public final class Failures {
             case INVALID_USERNAME -> "errors.invalid-username";
             case INVALID_URL -> "errors.invalid-url";
             case URL_NOT_ALLOWED -> "errors.url-not-allowed";
+            case DNS_FAILURE -> "errors.dns-failure";
             case PLAYER_NOT_FOUND -> "errors.skin-not-found";
             case RATE_LIMITED -> "errors.rate-limited";
             case INVALID_IMAGE -> "errors.invalid-image";

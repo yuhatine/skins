@@ -11,6 +11,7 @@ messages:
     invalid-username: "<red>Invalid Minecraft username.</red> <dark_gray>({error})</dark_gray>"
     invalid-url: "<red>Invalid skin URL.</red> <dark_gray>({error})</dark_gray>"
     url-not-allowed: "<red>That URL is not allowed.</red> <dark_gray>({error})</dark_gray>"
+    dns-failure: "<red>Could not resolve that address right now — please try again shortly.</red>"
     skin-not-found: "<red>Skin not found.</red> <dark_gray>({error})</dark_gray>"
     rate-limited: "<red>Too many requests — try again in {seconds}s.</red>"
     invalid-image: "<red>That image is not a valid skin.</red> <dark_gray>({error})</dark_gray>"

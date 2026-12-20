@@ -10,6 +10,7 @@ public class SkinApiException extends Exception {
         INVALID_USERNAME,
         INVALID_URL,
         URL_NOT_ALLOWED,
+        DNS_FAILURE,
         PLAYER_NOT_FOUND,
         RATE_LIMITED,
         SKIN_SERVICE_UNAVAILABLE,
