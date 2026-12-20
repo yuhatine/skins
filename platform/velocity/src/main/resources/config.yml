@@ -1,0 +1,54 @@
+# YuhaSkins Velocity module configuration.
+#
+# The proxy shares the SAME database as the Paper backends (YuhaSkins uses the
+# shared database as the single source of truth). SQLite is not shared between
+# processes — use MySQL or PostgreSQL for a network.
+
+# Apply the stored YuhaSkins selection to a player's GameProfile at login
+# (GameProfileRequestEvent) so the first join already carries the right skin.
+apply-on-login:
+  enabled: true
+  # Maximum time to wait for the database during login; after this the player
+  # logs in with the vanilla profile and the backend join-sync applies the skin.
+  timeout-millis: 1500
+
+# Relay yuhaskins:sync messages from one backend server to the other backends.
+sync:
+  enabled: true
+
+database:
+  # mysql | postgresql | sqlite (sqlite only useful for a single-process test)
+  type: mysql
+  table-prefix: "ys_"
+  sqlite:
+    file: "data/yuhaskins.db"
+  mysql:
+    host: "127.0.0.1"
+    port: 3306
+    database: "yuhaskins"
+    username: "yuhaskins"
+    # Use ${ENV_VAR} to avoid storing secrets in this file.
+    password: ""
+    properties: "useSSL=false&characterEncoding=utf8&serverTimezone=UTC"
+  postgresql:
+    host: "127.0.0.1"
+    port: 5432
+    database: "yuhaskins"
+    schema: "public"
+    username: "yuhaskins"
+    password: ""
+    properties: ""
+  pool:
+    maximum-pool-size: 4
+    minimum-idle: 1
+    connection-timeout-ms: 3000
+    idle-timeout-ms: 600000
+    max-lifetime-ms: 1800000
+  executor:
+    # Storage worker threads: 0 = derived from maximum-pool-size (max(2, size/2)).
+    worker-threads: 0
+    # Bounded task queue; when full, operations fail fast instead of blocking.
+    queue-capacity: 256
+
+  migration:
+    auto: true
