@@ -186,7 +186,9 @@ See [docs/building.md](docs/building.md), [docs/development.md](docs/development
 ## Documentation
 
 Complete documentation lives in [`docs/`](docs/README.md). Architecture and research
-notes live in [`plans/`](plans/).
+notes live in [`plans/`](plans/). Branching and release conventions:
+[docs/branching-strategy.md](docs/branching-strategy.md) and
+[docs/release-process.md](docs/release-process.md).
 
 ## License
 

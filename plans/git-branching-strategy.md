@@ -1,5 +1,11 @@
 # Git Branching Strategy — YuhaSkins
 
+> **SUPERSEDED (2026-12-20)** by the platform version-branch model in
+> [`plans/branching-strategy.md`](branching-strategy.md) and
+> [`docs/branching-strategy.md`](../docs/branching-strategy.md). The legacy `1.0.0`
+> version branch and tag `v1.0.0` remain immutable historical artifacts. This
+> document is retained for history.
+
 Repository: `https://github.com/yuhatine/skins`
 Inspected state on 2026-12-19 before any push:
 

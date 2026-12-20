@@ -1,24 +1,27 @@
 # Release Process
 
 The full policy is enforced by CI; this page documents what it does and how to cut a
-release. The invariant: **version branch ⟨version⟩ == tag `v⟨version⟩` == built commit
-== published artifacts.**
+release. The invariant per platform: **version branch `paper-X.Y.Z` == tag
+`paper-vX.Y.Z` == built commit == the Paper artifact** (and the same chain for
+`velo-X.Y.Z` / `velo-vX.Y.Z` / the Velocity artifact). Prereleases
+(`-alpha.N`/`-beta.N`/`-rc.N`) are tagged from `dev` and published as GitHub
+prereleases. The legacy convention (`v1.0.0` on branch `1.0.0`) remains valid for the
+published 1.0.0 release only.
 
 ## One-time per release
 
-1. Land the release changes on `master` (Paper/shared) and `velo` (Velocity), with
-   green CI on both.
-2. Bump `version` in `gradle.properties` and add the `CHANGELOG.md` section
-   (`## [x.y.z] - date`). Version sequence: `1.0.9 → 1.1.0` — the patch component
-   never reaches 10.
+1. Land the release changes on `master` (canonical) and `velo` (Velocity work), with
+   green CI on both; validate the prerelease cycle on `dev` if one was run.
+2. Add the `CHANGELOG.md` section (`## [x.y.z] - date`). Version sequence:
+   `1.0.9 → 1.1.0` — the patch component never reaches 10.
 3. Dispatch **Prepare release** (`prepare-release.yml`) with
-   `version=x.y.z`, `source-branch=master`, `merge-velo=true` (or `false` for a
-   Paper-only release). The workflow:
-   - validates the version syntax and the `gradle.properties`/`CHANGELOG.md` entries;
-   - refuses an already-existing version branch or a tag `v<version>` pointing at a
-     different commit;
-   - creates branch `x.y.z`, merges `velo` when requested, builds **both** platform
-     artifacts, and pushes the branch only if everything succeeds.
+   `platform=paper|velocity|both`, `version=x.y.z`, `source-branch=master`. The
+   workflow:
+   - validates the version syntax and the `CHANGELOG.md` entry;
+   - refuses reused version branches and any already-released version (any tag
+     convention);
+   - creates `paper-x.y.z` / `velo-x.y.z` from `master` with a version-bump commit,
+     builds the platform artifact, and pushes only if everything succeeds.
 
 ## Publishing
 

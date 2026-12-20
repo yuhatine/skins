@@ -37,8 +37,9 @@ Rules:
   **immutable after its release has been published**: fixes for a released version
   ship in the *next* version (branch + tag), created from release-ready `master`/`velo`
   source. Historical version branches and tags are never rewritten, reused or deleted.
-- Shared-code fixes flow `master` → `velo` (merge) and never into an already
-  released version branch.
+- Development flow: `feature/*`/`fix/*` → `dev` → `master` → version branches.
+  Velocity work: `velo` → `dev` → `master`. Shared fixes flow `master` → `velo`
+  (merge); released version branches are never modified.
 - Version numbers: `1.0.0 → 1.0.9 → 1.1.0 → …`; the patch component never reaches 10.
   `gradle.properties` is the source of truth; `verifyReleaseMetadata` checks it
   against `plugin.yml`, `CHANGELOG.md` and the Velocity descriptor.

@@ -16,6 +16,7 @@ Start here:
 - [Public API](api.md), [Architecture](architecture.md), [Performance](performance.md), [Security](security.md)
 - [Troubleshooting](troubleshooting.md), [Development](development.md), [Building](building.md), [Testing](testing.md), [Changelog](changelog.md)
 - [Compatibility](compatibility.md), [Release process](release-process.md), [Production readiness](production-readiness.md)
+- [Branching strategy](branching-strategy.md)
 
 The documentation is updated in the same commits as the code it describes. Features
 that are implemented but could not be verified in a given environment are marked as
