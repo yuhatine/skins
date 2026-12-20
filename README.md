@@ -1,12 +1,16 @@
+<div align="center">
+
 # YuhaSkins
 
+[![Latest release](https://img.shields.io/github/v/release/yuhatine/skins)](https://github.com/yuhatine/skins/releases)
 [![CI — Paper](https://github.com/yuhatine/skins/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/yuhatine/skins/actions/workflows/ci.yml)
 [![CI — Velocity](https://github.com/yuhatine/skins/actions/workflows/ci.yml/badge.svg?branch=velo)](https://github.com/yuhatine/skins/actions/workflows/ci.yml)
 [![Compatibility](https://github.com/yuhatine/skins/actions/workflows/compatibility.yml/badge.svg)](https://github.com/yuhatine/skins/actions/workflows/compatibility.yml)
-[![Release](https://img.shields.io/github/v/release/yuhatine/skins)](https://github.com/yuhatine/skins/releases)
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue.svg)](https://github.com/yuhatine/skins/blob/master/LICENSE)
 
 **Lightweight, cross-platform Minecraft skin management plugin** for Paper, Folia and Velocity.
+
+</div>
 
 YuhaSkins lets players change their skin from a **MineSkin image URL** or a **premium
 Minecraft username**, keep a **saved skin library** with paginated heads, and carry
@@ -42,6 +46,26 @@ skin refresh is being verified.
 - **i18n**: `en_US` (default) and `id_ID`, missing keys fall back to English.
 - **Public API** (`YuhaSkinsApi` via Bukkit ServicesManager) with async
   `CompletableFuture` methods and typed errors.
+
+## Branching & release flow
+
+```mermaid
+flowchart LR
+    F["feature/*"] --> DEV["dev"]
+    X["fix/*"] --> DEV
+    V["velo (Velocity work)"] --> DEV
+    DEV -->|"prerelease tags"| PR["paper-vX.Y.Z-alpha/beta/rc"]
+    DEV --> M["master (canonical)"]
+    M --> PB["paper-X.Y.Z"]
+    M --> VB["velo-X.Y.Z"]
+    PB -->|"tag"| PT["paper-vX.Y.Z"]
+    VB -->|"tag"| VT["velo-vX.Y.Z"]
+    PT --> PA["Paper release"]
+    VT --> VA["Velocity release"]
+```
+
+Full rules: [docs/branching-strategy.md](docs/branching-strategy.md) ·
+release pipeline: [docs/release-process.md](docs/release-process.md).
 
 ## Supported platforms
 
