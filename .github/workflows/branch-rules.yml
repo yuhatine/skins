@@ -37,13 +37,17 @@ jobs:
 
       - name: Resolve branch and base
         id: refs
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
         run: |
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            echo "branch=${{ github.event.pull_request.head.ref }}" >> "$GITHUB_OUTPUT"
-            echo "base=${{ github.event.pull_request.base.ref }}" >> "$GITHUB_OUTPUT"
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            echo "branch=$PR_HEAD_REF" >> "$GITHUB_OUTPUT"
+            echo "base=$PR_BASE_REF" >> "$GITHUB_OUTPUT"
             echo "event=pull_request" >> "$GITHUB_OUTPUT"
           else
-            echo "branch=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+            echo "branch=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
             echo "base=" >> "$GITHUB_OUTPUT"
             echo "event=push" >> "$GITHUB_OUTPUT"
           fi
@@ -53,10 +57,14 @@ jobs:
 
       - name: Report
         if: always()
+        env:
+          BRANCH_NAME: ${{ steps.refs.outputs.branch }}
+          EVENT_KIND: ${{ steps.refs.outputs.event }}
+          BASE_NAME: ${{ steps.refs.outputs.base }}
         run: |
           {
             echo "### Branch rules"
-            echo "- Branch: \`${{ steps.refs.outputs.branch }}\`"
-            echo "- Event: \`${{ steps.refs.outputs.event }}\`${{ steps.refs.outputs.base && format(' → `{0}`', steps.refs.outputs.base) || '' }}"
+            echo "- Branch: \`$BRANCH_NAME\`"
+            echo "- Event: \`$EVENT_KIND\` ${BASE_NAME:+→ \`$BASE_NAME\`}"
             echo "- Convention: see docs/branching-strategy.md"
           } >> "$GITHUB_STEP_SUMMARY"

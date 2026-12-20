@@ -42,7 +42,7 @@ permissions:
 
 jobs:
   verify-and-publish:
-    name: Verify, build and publish (${{ steps.release_id.outputs.platform }} ${{ steps.release_id.outputs.version }})
+    name: Verify, build and publish
     runs-on: ubuntu-latest
     steps:
       # Pinned to actions/checkout v5.0.0
@@ -210,11 +210,17 @@ jobs:
           PRERELEASE="${{ steps.flags.outputs.prerelease }}"
           EXTRA=""
           [ "$PRERELEASE" = "true" ] && EXTRA="--prerelease"
+          RELEASE_BRANCH=""
+          case "$PLATFORM" in
+            paper)    RELEASE_BRANCH="paper-$V" ;;
+            velocity) RELEASE_BRANCH="velo-$V" ;;
+            legacy)   RELEASE_BRANCH="$V" ;;
+          esac
           NOTES="$(mktemp)"
           {
             echo "## YuhaSkins $PLATFORM $V"
             echo
-            echo "Release commit: \`$SHA\` · branch: \`${{ steps.release_id.outputs.branch || (echo "$PLATFORM" | sed 's/paper/paper-/;s/velocity/velo-/') }}$V\`"
+            echo "Release commit: `$SHA` · branch: `$RELEASE_BRANCH`"
             [ "$PRERELEASE" = "true" ] && echo "_Prerelease build — not for production._"
             echo
             echo "### Artifact"
