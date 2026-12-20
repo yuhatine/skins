@@ -170,6 +170,10 @@ if [ "$FORK" = leaf ]; then
   else
     echo "[smoke] WARNING: leaf bootstrap neither started the server nor completed loader setup" >&2
   fi
+  # The bootstrap run executes the test driver and mutates the database — wipe it so
+  # the real smoke run starts from an empty database (the driver asserts exact
+  # revision numbers).
+  rm -f plugins/YuhaSkins/data/yuhaskins.db plugins/YuhaSkins/data/yuhaskins.db-wal plugins/YuhaSkins/data/yuhaskins.db-shm
 fi
 
 echo "[smoke] starting $FORK $MC_VERSION (headless)..."
